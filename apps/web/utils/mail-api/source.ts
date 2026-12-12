@@ -31,6 +31,10 @@ import { getRetryAfterDelayMs } from "@/utils/retry/provider-retry";
 import type { ParsedMessage } from "@/utils/types";
 import { mapWithConcurrency } from "@/utils/async";
 import { convertEmailHtmlToText } from "@/utils/mail";
+import {
+  buildGmailEnumerationQuery,
+  getMailSyncSettings,
+} from "@/utils/mail-api/mail-sync-settings";
 
 // Outlook allows four concurrent Graph requests per mailbox, shared with
 // webhook processing, so batched folder reads stay below that.
@@ -64,6 +68,7 @@ type BootstrapToken = {
   catchUpFrom?: SyncPosition | null;
   folderId?: string | null;
   pageToken?: string;
+  query?: string | null;
   scopeId?: string;
 };
 
@@ -72,9 +77,15 @@ export function createEmailProviderMailboxSource(input: {
   accountId: string;
 }): MailboxSource & Required<Pick<MailboxSource, "readChangesBatch">> {
   const { provider, accountId } = input;
-  const maxPageSize = provider.name === "microsoft" ? 20 : 50;
+  const resolveMaxPageSize = async () => {
+    const syncSettings = await getMailSyncSettings(accountId);
+    return provider.name === "microsoft"
+      ? Math.min(20, syncSettings.maxPageSize)
+      : syncSettings.maxPageSize;
+  };
   const source: MailboxSource = {
     async describe() {
+      const maxPageSize = await resolveMaxPageSize();
       return {
         status: "ok",
         value: {
@@ -109,10 +120,15 @@ export function createEmailProviderMailboxSource(input: {
     },
     async beginBootstrap({ afterMs, scope, session }) {
       try {
+        const syncSettings = await getMailSyncSettings(accountId);
         const token: BootstrapToken = {
           afterMs: afterMs ?? 0,
           scopeId: scope.id,
           folderId: scopedFolderId(provider, scope),
+          query:
+            provider.name === "google"
+              ? (buildGmailEnumerationQuery(syncSettings) ?? null)
+              : null,
         };
         const catchUpFrom: SyncPosition = {
           streamId: token.scopeId ?? "primary",
@@ -140,7 +156,19 @@ export function createEmailProviderMailboxSource(input: {
     async enumerate({ page, session, pageSize }) {
       try {
         const token = JSON.parse(page) as BootstrapToken;
+        const syncSettings = await getMailSyncSettings(accountId);
+        const maxPageSize =
+          provider.name === "microsoft"
+            ? Math.min(20, syncSettings.maxPageSize)
+            : syncSettings.maxPageSize;
+        const enumerationQuery =
+          token.query !== undefined
+            ? (token.query ?? undefined)
+            : provider.name === "google"
+              ? buildGmailEnumerationQuery(syncSettings)
+              : undefined;
         const syncPage = await provider.getMessagesWithPagination({
+          query: enumerationQuery,
           maxResults: Math.min(pageSize, maxPageSize),
           folderId: token.folderId ?? undefined,
           pageToken: token.pageToken,
@@ -165,6 +193,7 @@ export function createEmailProviderMailboxSource(input: {
                 catchUpFrom: token.catchUpFrom ?? null,
                 folderId: token.folderId ?? null,
                 pageToken: syncPage.nextPageToken,
+                query: token.query ?? null,
                 scopeId: token.scopeId ?? "primary",
               }),
               catchUpFrom: null,
