@@ -97,6 +97,7 @@ const nextConfig: NextConfig = {
                 staticGenerationMaxConcurrency:
                   process.env.DOCKER_BUILD === "true" ? 2 : 4,
                 staticGenerationMinPagesPerWorker: 100,
+                ...(process.env.DOCKER_BUILD === "true" ? { cpus: 1 } : {}),
               }
             : {}),
         }
