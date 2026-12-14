@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 
 import { Analytics } from "@vercel/analytics/react";
@@ -86,8 +86,12 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport = {
-  themeColor: "#FFF",
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#26282c" },
+  ],
 };
 
 export default async function RootLayout({

@@ -1,5 +1,5 @@
 import "../../styles/globals.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type React from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -54,8 +54,12 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport = {
-  themeColor: "#FFF",
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#26282c" },
+  ],
   // safe area for iOS PWA
   userScalable: false,
   initialScale: 1,
