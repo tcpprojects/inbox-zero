@@ -250,7 +250,9 @@ export function SplitTabs({
         className,
       )}
     >
-      {leading ? <span className="mr-1.5 flex shrink-0">{leading}</span> : null}
+      {leading ? (
+        <span className="mr-1.5 hidden shrink-0 sm:flex">{leading}</span>
+      ) : null}
       {/* Reaches 1px over the rule so the underline isn't clipped by the scroller. */}
       <div
         ref={tabsRef}

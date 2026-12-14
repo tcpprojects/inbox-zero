@@ -2,7 +2,7 @@
 
 import { memo, useMemo, type Ref } from "react";
 import uniqBy from "lodash/uniqBy";
-import { ChevronDownIcon, LayersIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, LayersIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { MailThreadRow } from "@inboxzero/mail-ui/MailThreadRow";
 import type { InboxBundle } from "@/app/(app)/[emailAccountId]/mail/inbox-bundles";
@@ -30,6 +30,8 @@ export const InboxBundleRow = memo(function InboxBundleRow({
   isFocused,
   isSelected,
   hasAnySelection,
+  isFirstInGroup = false,
+  isLastInGroup = false,
   compact,
   expandedPreview,
   selectionEnabled,
@@ -47,6 +49,8 @@ export const InboxBundleRow = memo(function InboxBundleRow({
   isFocused: boolean;
   isSelected: boolean;
   hasAnySelection: boolean;
+  isFirstInGroup?: boolean;
+  isLastInGroup?: boolean;
   compact: boolean;
   expandedPreview: boolean;
   selectionEnabled: boolean;
@@ -128,12 +132,34 @@ export const InboxBundleRow = memo(function InboxBundleRow({
       hasAnySelection={hasAnySelection}
       index={index}
       isDraft={false}
+      isFirstInGroup={isFirstInGroup}
       isFocused={isFocused}
+      isLastInGroup={isLastInGroup}
       isSelected={isSelected}
       isStarred={false}
       isUnread={bundle.threads.some((thread) =>
         isThreadUnread(thread.messages),
       )}
+      senderAvatar={
+        compact ? (
+          <button
+            aria-label={t`Select bundle with ${bundle.name}`}
+            aria-pressed={isSelected}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (selectionEnabled) onToggleSelect(index);
+            }}
+            type="button"
+          >
+            {isSelected ? (
+              <CheckIcon className="size-5 stroke-[2.5]" />
+            ) : (
+              <LayersIcon className="size-4" />
+            )}
+          </button>
+        ) : undefined
+      }
       labels={labels
         .slice(0, layout === "list" && !compact ? 3 : 2)
         .map((label) => (

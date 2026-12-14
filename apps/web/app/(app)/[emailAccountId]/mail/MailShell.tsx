@@ -38,6 +38,7 @@ import { MailAccountTabs } from "@/app/(app)/[emailAccountId]/mail/MailAccountTa
 import { MailSplitTabs } from "@/app/(app)/[emailAccountId]/mail/MailSplitTabs";
 import { SelectAllCheckbox } from "@/app/(app)/[emailAccountId]/mail/SelectAllCheckbox";
 import { MailListPanel } from "@/app/(app)/[emailAccountId]/mail/MailListPanel";
+import { MobileComposeFab } from "@/app/(app)/[emailAccountId]/mail/MobileComposeFab";
 import { MailReaderPane } from "@/app/(app)/[emailAccountId]/mail/MailReaderPane";
 import { MailPreviewOverlay } from "@/app/(app)/[emailAccountId]/mail/MailPreviewOverlay";
 import { ScheduledEmailList } from "@/app/(app)/[emailAccountId]/mail/ScheduledEmailList";
@@ -1321,6 +1322,13 @@ export function MailShell() {
     () => runOn((ids) => setStarredState(ids, !allStarred), false),
     [runOn, setStarredState, allStarred],
   );
+  const toggleStarAt = useStableCallback((index: number) => {
+    const thread = threads[index];
+    if (!thread) return;
+    const key = getListThreadKey(thread);
+    const nextStarred = !isThreadStarred(thread.messages);
+    void setStarredState([key], nextStarred);
+  });
   const snoozeTargets = useCallback(
     (until: Date) => runOn((ids) => snooze(ids, until), true, true),
     [runOn, snooze],
@@ -2478,6 +2486,7 @@ export function MailShell() {
                           onHoverThread={warmThread}
                           onToggleSelect={selection.toggle}
                           onSelectRangeTo={selection.selectRangeTo}
+                          onToggleStar={toggleStarAt}
                           showLoadMore={hasMore}
                           isLoadingMore={isLoadingMore}
                           onLoadMore={loadMore}
@@ -2498,6 +2507,7 @@ export function MailShell() {
                   )}
                 </MailPanelErrorBoundary>
               </div>
+              {!openThreadSelection && <MobileComposeFab />}
             </MailListPanel>
           )}
 

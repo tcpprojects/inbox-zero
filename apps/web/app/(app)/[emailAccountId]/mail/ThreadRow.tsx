@@ -1,12 +1,13 @@
 "use client";
 
 import { memo, useMemo, type Ref } from "react";
-import { CopyIcon, PaperclipIcon } from "lucide-react";
+import { CopyIcon, PaperclipIcon, StarIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { MailThreadRow } from "@inboxzero/mail-ui/MailThreadRow";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
 import { MailLabelChip } from "@/app/(app)/[emailAccountId]/mail/MailLabelChip";
 import { isThreadUnread } from "@/app/(app)/[emailAccountId]/mail/read-state";
+import { SenderAvatar } from "@/app/(app)/[emailAccountId]/mail/SenderAvatar";
 import { getThreadParticipantNames } from "@/app/(app)/[emailAccountId]/mail/thread-participants";
 import type {
   ListThread,
@@ -24,10 +25,13 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import type { EmailLabels } from "@/providers/email-label-types";
+import { useAccount } from "@/providers/EmailAccountProvider";
 import { formatShortDate, internalDateToDate } from "@/utils/date";
+import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { decodeSnippet } from "@/utils/gmail/decode";
 import { GmailLabel } from "@/utils/gmail/label";
 import { getConversationSubject } from "@/utils/email/subject";
+import { cn } from "@/utils";
 import { getThreadOtpCode } from "./otp-code";
 
 export type ThreadRowProps = {
@@ -41,6 +45,8 @@ export type ThreadRowProps = {
   isSelected: boolean;
   /** Keeps every checkbox visible once the list has a selection. */
   hasAnySelection: boolean;
+  isFirstInGroup?: boolean;
+  isLastInGroup?: boolean;
   compact?: boolean;
   /** Wraps the snippet onto its own line so more of it is readable. */
   expandedPreview?: boolean;
@@ -48,6 +54,7 @@ export type ThreadRowProps = {
   onOpen: (index: number) => void;
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
+  onToggleStar?: (index: number) => void;
   rowRef?: Ref<HTMLDivElement>;
   /** This tab, or another, holds an unsent reply for the thread. */
   hasLocalDraft?: boolean;
@@ -67,17 +74,21 @@ export const ThreadRow = memo(function ThreadRow({
   isFocused,
   isSelected,
   hasAnySelection,
+  isFirstInGroup = false,
+  isLastInGroup = false,
   compact = false,
   expandedPreview = false,
   selectionEnabled = true,
   onOpen,
   onToggleSelect,
   onSelectRangeTo,
+  onToggleStar,
   rowRef,
   hasLocalDraft = false,
   sentMessageOpen,
 }: ThreadRowProps) {
   const { t, i18n } = useLingui();
+  const { emailAccountId, emailAccount } = useAccount();
   const message = thread.messages.at(-1);
   const labels = useMemo(
     () =>
@@ -113,6 +124,19 @@ export const ThreadRow = memo(function ThreadRow({
   const snippet = decodeSnippet(thread.snippet || message.snippet);
   const otpCode = getThreadOtpCode(thread, userLabels);
 
+  const isUnread = isThreadUnread(thread.messages);
+  const isStarred = isThreadStarred(thread.messages);
+  const senderFrom = message.headers.from ?? "";
+  const senderEmail = extractEmailAddress(senderFrom);
+  const isLatestFromSelf =
+    message.labelIds?.includes(GmailLabel.SENT) ||
+    senderEmail.toLowerCase() === accountEmail.toLowerCase();
+  const senderDisplayName =
+    extractNameFromEmail(senderFrom) || senderEmail || participantSummary;
+  const senderImage = isLatestFromSelf
+    ? (account?.image ?? emailAccount?.image)
+    : undefined;
+
   return (
     <MailThreadRow
       accountAvatar={account ? <AccountAvatar account={account} /> : null}
@@ -133,7 +157,14 @@ export const ThreadRow = memo(function ThreadRow({
           {sentMessageOpen ? (
             <SentMessageOpenStatus compact open={sentMessageOpen} />
           ) : null}
-          <span className="shrink-0 whitespace-nowrap text-muted-foreground text-xs">
+          <span
+            className={cn(
+              "shrink-0 whitespace-nowrap text-xs",
+              isUnread
+                ? "font-medium text-foreground"
+                : "text-muted-foreground",
+            )}
+          >
             {formatShortDate(internalDateToDate(message.internalDate), {
               lowercase: true,
               locale: i18n.locale,
@@ -145,10 +176,12 @@ export const ThreadRow = memo(function ThreadRow({
       hasAnySelection={hasAnySelection}
       index={index}
       isDraft={isDraft}
+      isFirstInGroup={isFirstInGroup}
       isFocused={isFocused}
+      isLastInGroup={isLastInGroup}
       isSelected={isSelected}
-      isStarred={isThreadStarred(thread.messages)}
-      isUnread={isThreadUnread(thread.messages)}
+      isStarred={isStarred}
+      isUnread={isUnread}
       labels={[
         ...chips.map((label) => (
           <MailLabelChip color={label.color} key={label.id} name={label.name} />
@@ -161,6 +194,44 @@ export const ThreadRow = memo(function ThreadRow({
       onSelectRangeTo={onSelectRangeTo}
       onToggleSelect={onToggleSelect}
       participantSummary={participantSummary}
+      senderAvatar={
+        compact ? (
+          <SenderAvatar
+            email={senderEmail}
+            emailAccountId={account?.id ?? emailAccountId}
+            image={senderImage}
+            name={senderDisplayName}
+            onToggleSelect={
+              selectionEnabled ? () => onToggleSelect(index) : undefined
+            }
+            selectAriaLabel={t`Select conversation with ${participantSummary}`}
+            selected={isSelected}
+          />
+        ) : undefined
+      }
+      starControl={
+        onToggleStar ? (
+          <button
+            aria-label={isStarred ? t`Unstar` : t`Star`}
+            aria-pressed={isStarred}
+            className={cn(
+              "flex size-7 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isStarred
+                ? "text-yellow-400 hover:bg-muted/60"
+                : "text-muted-foreground/60 hover:bg-muted/60 hover:text-foreground",
+            )}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleStar(index);
+            }}
+            type="button"
+          >
+            <StarIcon
+              className={cn("size-4", isStarred && "fill-current")}
+            />
+          </button>
+        ) : undefined
+      }
       renderSelectionControl={({ ariaLabel, checked, onClick, visible }) => (
         // Opening above would cover the select-all checkbox for the first row.
         <Tooltip shortcuts={["select"]} side="right">

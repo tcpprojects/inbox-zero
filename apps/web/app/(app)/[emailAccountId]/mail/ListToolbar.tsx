@@ -18,6 +18,7 @@ import {
   ChevronDownIcon,
   MailIcon,
   MailOpenIcon,
+  MenuIcon,
   MoreHorizontalIcon,
   PanelLeftIcon,
   SearchIcon,
@@ -66,6 +67,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getInitials } from "@/utils/email";
 import { cn } from "@/utils";
 
 export type ListToolbarProps = {
@@ -169,9 +172,13 @@ export const ListToolbar = memo(function ListToolbar({
         type="button"
         onClick={onOpenMailNav}
         aria-label={t`Open navigation`}
-        className={cn(toolbarButton, "w-8 justify-center px-0 lg:hidden")}
+        className={cn(
+          toolbarButton,
+          "size-10 justify-center rounded-full px-0 md:size-8 md:rounded-lg lg:hidden",
+        )}
       >
-        <PanelLeftIcon className="size-3.5" />
+        <MenuIcon className="size-5 md:hidden" />
+        <PanelLeftIcon className="hidden size-3.5 md:block" />
       </button>
       {selectAll}
 
@@ -319,6 +326,7 @@ export const ListToolbar = memo(function ListToolbar({
           searchLabels={searchLabels}
           searchFolders={searchFolders}
           searchVariant={searchVariant}
+          onToggleAssistant={onToggleAssistant}
         />
       )}
 
@@ -346,7 +354,7 @@ export const ListToolbar = memo(function ListToolbar({
             aria-label={t`Toggle the assistant`}
             className={cn(
               toolbarButton,
-              "w-8 justify-center bg-blue-500/10 px-0 text-blue-600 hover:bg-blue-500/20 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300",
+              "hidden w-8 justify-center bg-blue-500/10 px-0 text-blue-600 hover:bg-blue-500/20 hover:text-blue-700 md:flex dark:text-blue-400 dark:hover:text-blue-300",
             )}
           >
             <SparklesIcon className="size-4" />
@@ -366,6 +374,7 @@ function MailSearchInput({
   searchLabels = [],
   searchFolders = [],
   searchVariant = "gmail",
+  onToggleAssistant,
 }: {
   searchQuery: string;
   onSearch: (query: string) => void;
@@ -375,6 +384,7 @@ function MailSearchInput({
   searchLabels?: { name: string }[];
   searchFolders?: { name: string }[];
   searchVariant?: "gmail" | "outlook" | "common";
+  onToggleAssistant?: () => void;
 }) {
   const { t } = useLingui();
   const localRef = useRef<HTMLInputElement>(null);
@@ -429,13 +439,23 @@ function MailSearchInput({
           }}
           controls={
             <>
+              {onToggleAssistant ? (
+                <button
+                  type="button"
+                  onClick={onToggleAssistant}
+                  aria-label={t`Toggle the assistant`}
+                  className="flex h-full w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+                >
+                  <SparklesIcon className="size-4" />
+                </button>
+              ) : null}
               <PopoverTrigger asChild>
                 <button
                   type="button"
                   aria-label={t`Show search options`}
                   aria-expanded={filtersOpen}
                   className={cn(
-                    "flex h-full w-7 shrink-0 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex h-full w-9 shrink-0 items-center justify-center rounded-r-full pr-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-7 md:rounded-r-lg md:pr-0",
                     filtersOpen && "text-foreground",
                   )}
                 >
@@ -634,6 +654,10 @@ function ViewOptionsMenu({
   | "isSetupSuggested"
 >) {
   const { t } = useLingui();
+  const { emailAccount, userEmail } = useAccount();
+  const accountLabel = emailAccount?.name || userEmail || "?";
+  const accountInitial = (getInitials(accountLabel) || "?").slice(0, 1);
+
   return (
     <DropdownMenu>
       <Tooltip content={t`View options`}>
@@ -641,11 +665,20 @@ function ViewOptionsMenu({
           <button
             type="button"
             aria-label={t`View options`}
-            className={cn(toolbarButton, "relative w-8 justify-center px-0")}
+            className={cn(
+              toolbarButton,
+              "relative size-9 justify-center rounded-full px-0 md:size-8 md:rounded-lg",
+            )}
           >
-            <SlidersHorizontalIcon className="size-3.5" />
+            <Avatar className="size-8 ring-2 ring-primary/40 md:hidden">
+              <AvatarImage alt="" src={emailAccount?.image || undefined} />
+              <AvatarFallback className="bg-muted font-medium text-foreground text-xs">
+                {accountInitial}
+              </AvatarFallback>
+            </Avatar>
+            <SlidersHorizontalIcon className="hidden size-3.5 md:block" />
             {isSetupSuggested && onOpenSetup ? (
-              <span className="absolute top-1 right-1 flex size-2">
+              <span className="absolute top-0.5 right-0.5 flex size-2 md:top-1 md:right-1">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-blue-500 opacity-75 motion-reduce:animate-none" />
                 <span className="relative inline-flex size-2 rounded-full bg-blue-500" />
               </span>

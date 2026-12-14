@@ -62,6 +62,7 @@ export type ThreadListProps = {
   onHoverThread?: (thread: ListThread) => void;
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
+  onToggleStar?: (index: number) => void;
   showLoadMore: boolean;
   isLoadingMore: boolean;
   onLoadMore: () => void;
@@ -90,6 +91,7 @@ export const ThreadList = memo(function ThreadList({
   onHoverThread,
   onToggleSelect,
   onSelectRangeTo,
+  onToggleStar,
   showLoadMore,
   isLoadingMore,
   onLoadMore,
@@ -140,10 +142,8 @@ export const ThreadList = memo(function ThreadList({
   );
   const { data: sentMessageOpens } =
     useSentMessageOpensForThreads(sentThreadIds);
-  const groupHeaderClassName = cn(
-    "pt-4 pr-5 pb-1.5 font-normal text-muted-foreground text-sm",
-    selectionEnabled ? "pl-[3.25rem]" : "pl-8",
-  );
+  const groupHeaderClassName =
+    "px-4 pt-3.5 pb-1.5 font-medium text-muted-foreground text-xs tracking-wide";
   const getGroupLabel = useCallback(
     (thread: ListThread) => {
       // An expanded bundle stays together under its newest thread's day.
@@ -167,6 +167,8 @@ export const ThreadList = memo(function ThreadList({
       listLabel={i18n._(msg`Conversations`)}
       getKey={getListThreadKey}
       groupHeaderClassName={groupHeaderClassName}
+      groupItemsClassName="mx-2 flex flex-col gap-[2px] pt-1.5 sm:mx-3"
+      scrollClassName="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-muted/50 pb-20 lg:pb-4 dark:bg-background"
       isLoadingMore={isLoadingMore}
       isSelected={isSelected}
       items={threads}
@@ -202,7 +204,9 @@ export const ThreadList = memo(function ThreadList({
                 expandedPreview={expandedPreview}
                 hasAnySelection={row.hasAnySelection}
                 index={row.index}
+                isFirstInGroup={row.isFirstInGroup}
                 isFocused={row.isFocused}
+                isLastInGroup={row.isLastInGroup}
                 isSelected={row.isSelected}
                 layout={layout}
                 onOpen={row.onOpen}
@@ -242,12 +246,15 @@ export const ThreadList = memo(function ThreadList({
               expandedPreview={expandedPreview}
               hasAnySelection={row.hasAnySelection}
               index={row.index}
+              isFirstInGroup={row.isFirstInGroup}
               isFocused={row.isFocused}
+              isLastInGroup={row.isLastInGroup}
               isSelected={row.isSelected}
               layout={layout}
               onOpen={row.onOpen}
               onSelectRangeTo={row.onSelectRangeTo}
               onToggleSelect={row.onToggleSelect}
+              onToggleStar={onToggleStar}
               rowRef={row.rowRef}
               selectionEnabled={row.selectionEnabled}
               sentMessageOpen={

@@ -17,6 +17,8 @@ export type MailThreadRowProps = {
   date: ReactNode;
   labels?: ReactNode[];
   accountAvatar?: ReactNode;
+  senderAvatar?: ReactNode;
+  starControl?: ReactNode;
   actions?: ReactNode;
   isUnread: boolean;
   isStarred: boolean;
@@ -27,6 +29,8 @@ export type MailThreadRowProps = {
   isFocused: boolean;
   isSelected: boolean;
   hasAnySelection: boolean;
+  isFirstInGroup?: boolean;
+  isLastInGroup?: boolean;
   compact?: boolean;
   expandedPreview?: boolean;
   selectionEnabled?: boolean;
@@ -51,6 +55,8 @@ export function MailThreadRow({
   date,
   labels = [],
   accountAvatar,
+  senderAvatar,
+  starControl,
   actions,
   isUnread,
   isStarred,
@@ -60,6 +66,8 @@ export function MailThreadRow({
   isFocused,
   isSelected,
   hasAnySelection,
+  isFirstInGroup = false,
+  isLastInGroup = false,
   compact = false,
   expandedPreview = false,
   selectionEnabled = true,
@@ -103,8 +111,11 @@ export function MailThreadRow({
     <>
       <span
         className={cx(
-          "min-w-0 truncate text-foreground text-sm",
-          isUnread && "font-semibold",
+          "min-w-0 truncate",
+          isWide ? "text-sm" : "text-[15px] leading-snug",
+          isUnread
+            ? "font-semibold text-foreground"
+            : "font-normal text-foreground/90",
         )}
       >
         {participantSummary}
@@ -131,21 +142,24 @@ export function MailThreadRow({
       </span>
     </>
   );
+  const cardRadius = segmentedCardRadius({ isFirstInGroup, isLastInGroup });
 
   return (
     <div
       aria-selected={isSelected}
       className={cx(
-        "group relative flex cursor-pointer border-border/40 border-b outline-none",
+        "group relative flex cursor-pointer outline-none transition-colors",
+        cardRadius,
         isWide
           ? cx(
-              "gap-2.5 py-2.5 pr-5 pl-3",
+              "gap-2.5 py-2.5 pr-4 pl-3",
               expandedPreview ? "items-start" : "items-center",
             )
-          : "items-start gap-2 px-3.5 py-2.5",
+          : "items-start gap-3 px-3.5 py-3",
         rowBackground({ isSelected, isFocused }),
         isFocused &&
-          "before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary before:content-['']",
+          isWide &&
+          "before:absolute before:inset-y-2 before:left-1 before:w-0.5 before:rounded-full before:bg-primary before:content-['']",
       )}
       onClick={(event) => {
         if (!selectionEnabled) onOpen(index);
@@ -170,33 +184,33 @@ export function MailThreadRow({
           {strings?.starredConversation ?? "Starred conversation"}
         </span>
       )}
-      <span
-        className={cx(
-          "flex h-3.5 shrink-0 items-center gap-1.5",
-          (!isWide || expandedPreview) && "mt-0.5",
-        )}
-      >
-        {selectionControl}
-        <span
-          aria-hidden
-          className="pointer-events-none flex h-1.5 w-2.5 shrink-0 items-center justify-center"
-        >
-          {isStarred && (
-            <span className="relative z-10 size-1.5 shrink-0 rounded-full bg-yellow-400" />
-          )}
-          {isUnread && (
-            <span
-              className={cx(
-                "size-1.5 shrink-0 rounded-full bg-primary",
-                isStarred && "-ml-0.5",
-              )}
-            />
-          )}
-        </span>
-      </span>
 
       {isWide ? (
         <>
+          <span
+            className={cx(
+              "flex h-3.5 shrink-0 items-center gap-1.5",
+              expandedPreview && "mt-0.5",
+            )}
+          >
+            {selectionControl}
+            <span
+              aria-hidden
+              className="pointer-events-none flex h-1.5 w-2.5 shrink-0 items-center justify-center"
+            >
+              {isStarred && !starControl && (
+                <span className="relative z-10 size-1.5 shrink-0 rounded-full bg-yellow-400" />
+              )}
+              {isUnread && (
+                <span
+                  className={cx(
+                    "size-1.5 shrink-0 rounded-full bg-primary",
+                    isStarred && !starControl && "-ml-0.5",
+                  )}
+                />
+              )}
+            </span>
+          </span>
           <div className="flex w-64 shrink-0 items-baseline gap-1 overflow-hidden whitespace-nowrap">
             {participantLine}
           </div>
@@ -217,42 +231,95 @@ export function MailThreadRow({
               </span>
             </div>
           )}
-          <div className="min-w-16 shrink-0 text-right">{date}</div>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="min-w-16 shrink-0 text-right">{date}</div>
+            {starControl}
+          </div>
         </>
       ) : (
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex items-baseline gap-1">
-            {participantLine}
-            <div className="ml-auto shrink-0">{date}</div>
-          </div>
-          <div
-            className={cx(
-              "truncate text-sm",
-              isUnread
-                ? "font-semibold text-foreground"
-                : "font-normal text-foreground",
+        <>
+          {senderAvatar ? (
+            <div className="mt-0.5 shrink-0">{senderAvatar}</div>
+          ) : (
+            <span className="mt-0.5 flex h-3.5 shrink-0 items-center gap-1.5">
+              {selectionControl}
+              <span
+                aria-hidden
+                className="pointer-events-none flex h-1.5 w-2.5 shrink-0 items-center justify-center"
+              >
+                {isStarred && !starControl && (
+                  <span className="relative z-10 size-1.5 shrink-0 rounded-full bg-yellow-400" />
+                )}
+                {isUnread && (
+                  <span
+                    className={cx(
+                      "size-1.5 shrink-0 rounded-full bg-primary",
+                      isStarred && !starControl && "-ml-0.5",
+                    )}
+                  />
+                )}
+              </span>
+            </span>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex items-baseline gap-1.5">
+              <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                {participantLine}
+              </div>
+              <div className="ml-auto shrink-0">{date}</div>
+            </div>
+            <div
+              className={cx(
+                "truncate text-[13.5px] leading-snug",
+                isUnread
+                  ? "font-semibold text-foreground"
+                  : "font-normal text-foreground/85",
+              )}
+              data-mail-thread-subject
+            >
+              {subject}
+            </div>
+            <div className="mt-0.5 flex items-center gap-2">
+              <div
+                className={cx(
+                  "min-w-0 flex-1 text-[13px] text-muted-foreground leading-snug",
+                  expandedPreview ? "line-clamp-2" : "truncate",
+                )}
+              >
+                {snippet}
+              </div>
+              {labels.length > 0 && (
+                <div className="flex max-w-[42%] shrink-0 items-center gap-1 overflow-hidden">
+                  {labels[0]}
+                </div>
+              )}
+              {starControl && <div className="shrink-0">{starControl}</div>}
+            </div>
+            {(accountAvatar || labels.length > 1) && (
+              <div className="flex flex-wrap items-center gap-1 pt-1">
+                {accountAvatar}
+                {labels.slice(1)}
+              </div>
             )}
-            data-mail-thread-subject
-          >
-            {subject}
           </div>
-          <div
-            className={cx(
-              "text-muted-foreground text-xs",
-              expandedPreview ? "line-clamp-3" : "truncate",
-            )}
-          >
-            {snippet}
-          </div>
-          {accountAvatar ? <div className="pt-1">{accountAvatar}</div> : null}
-          {labels.length ? (
-            <div className="flex flex-wrap gap-1 pt-1">{labels}</div>
-          ) : null}
-        </div>
+        </>
       )}
       {actions ? <div className="ml-auto shrink-0">{actions}</div> : null}
     </div>
   );
+}
+
+function segmentedCardRadius({
+  isFirstInGroup,
+  isLastInGroup,
+}: {
+  isFirstInGroup: boolean;
+  isLastInGroup: boolean;
+}) {
+  if (isFirstInGroup && isLastInGroup) return "rounded-2xl";
+  if (isFirstInGroup) return "rounded-t-2xl rounded-b-[4px]";
+  if (isLastInGroup) return "rounded-t-[4px] rounded-b-2xl";
+  return "rounded-[4px]";
 }
 
 function rowBackground({
@@ -262,7 +329,7 @@ function rowBackground({
   isSelected: boolean;
   isFocused: boolean;
 }) {
-  if (isSelected) return "bg-primary/10";
-  if (isFocused) return "bg-primary/5";
-  return "bg-background hover:bg-muted/50";
+  if (isSelected) return "bg-primary/15 dark:bg-primary/20";
+  if (isFocused) return "bg-card ring-1 ring-inset ring-primary/35 dark:bg-[#18191D]";
+  return "bg-card hover:bg-muted/70 dark:hover:bg-[#191A1D]";
 }
