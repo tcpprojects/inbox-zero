@@ -34,6 +34,7 @@ import { convertEmailHtmlToText } from "@/utils/mail";
 import {
   buildGmailEnumerationQuery,
   getMailSyncSettings,
+  paceGmailEnumeration,
 } from "@/utils/mail-api/mail-sync-settings";
 
 // Outlook allows four concurrent Graph requests per mailbox, shared with
@@ -66,6 +67,7 @@ type FolderScopeNode = {
 type BootstrapToken = {
   afterMs?: number;
   catchUpFrom?: SyncPosition | null;
+  fetchedCount?: number;
   folderId?: string | null;
   pageToken?: string;
   query?: string | null;
@@ -153,7 +155,7 @@ export function createEmailProviderMailboxSource(input: {
         return mapProviderError(error);
       }
     },
-    async enumerate({ page, session, pageSize }) {
+    async enumerate({ page, session, pageSize, signal }) {
       try {
         const token = JSON.parse(page) as BootstrapToken;
         const syncSettings = await getMailSyncSettings(accountId);
@@ -161,6 +163,34 @@ export function createEmailProviderMailboxSource(input: {
           provider.name === "microsoft"
             ? Math.min(20, syncSettings.maxPageSize)
             : syncSettings.maxPageSize;
+        const fetchedCount = token.fetchedCount ?? 0;
+        const maxMessages = syncSettings.maxInitialMessages;
+        const remaining =
+          maxMessages > 0
+            ? Math.max(0, maxMessages - fetchedCount)
+            : Number.POSITIVE_INFINITY;
+        if (remaining === 0) {
+          return {
+            status: "ok" as const,
+            value: {
+              bootstrapId: "mailbox",
+              scopeId: token.scopeId ?? "primary",
+              changes: [],
+              requiredHydration: [],
+              bodies: [],
+              nextPage: null,
+              catchUpFrom: await finalCatchUpFrom({
+                provider,
+                token,
+                session,
+                messages: [],
+              }),
+            },
+          };
+        }
+        if (provider.name === "google") {
+          await paceGmailEnumeration(accountId, signal);
+        }
         const enumerationQuery =
           token.query !== undefined
             ? (token.query ?? undefined)
@@ -169,7 +199,7 @@ export function createEmailProviderMailboxSource(input: {
               : undefined;
         const syncPage = await provider.getMessagesWithPagination({
           query: enumerationQuery,
-          maxResults: Math.min(pageSize, maxPageSize),
+          maxResults: Math.min(pageSize, maxPageSize, remaining),
           folderId: token.folderId ?? undefined,
           pageToken: token.pageToken,
           includeDrafts: true,
@@ -179,7 +209,10 @@ export function createEmailProviderMailboxSource(input: {
           provider.name,
           syncPage.messages,
         );
-        if (syncPage.nextPageToken) {
+        const nextFetchedCount = fetchedCount + syncPage.messages.length;
+        const reachedMessageCap =
+          maxMessages > 0 && nextFetchedCount >= maxMessages;
+        if (syncPage.nextPageToken && !reachedMessageCap) {
           return {
             status: "ok" as const,
             value: {
@@ -191,6 +224,7 @@ export function createEmailProviderMailboxSource(input: {
               nextPage: JSON.stringify({
                 afterMs: token.afterMs ?? 0,
                 catchUpFrom: token.catchUpFrom ?? null,
+                fetchedCount: nextFetchedCount,
                 folderId: token.folderId ?? null,
                 pageToken: syncPage.nextPageToken,
                 query: token.query ?? null,

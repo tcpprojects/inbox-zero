@@ -34,6 +34,8 @@ const MIN_WINDOW_DAYS = 0;
 const MAX_WINDOW_DAYS = 3650;
 const MIN_PAGE_SIZE = 5;
 const MAX_PAGE_SIZE = 50;
+const MIN_INITIAL_MESSAGES = 0;
+const MAX_INITIAL_MESSAGES = 10000;
 
 function InfoTooltip({ text }: { text: string }) {
   return (
@@ -81,6 +83,8 @@ export function MailSyncSettingsSection({
   const [windowDaysInput, setWindowDaysInput] = useState<string>("");
   const [includeInbox, setIncludeInbox] = useState<boolean>(true);
   const [maxPageSizeInput, setMaxPageSizeInput] = useState<string>("");
+  const [maxInitialMessagesInput, setMaxInitialMessagesInput] =
+    useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
   const [isResyncing, setIsResyncing] = useState(false);
 
@@ -89,10 +93,12 @@ export function MailSyncSettingsSection({
     setWindowDaysInput(String(data.settings.syncWindowDays));
     setIncludeInbox(data.settings.includeInbox);
     setMaxPageSizeInput(String(data.settings.maxPageSize));
+    setMaxInitialMessagesInput(String(data.settings.maxInitialMessages));
   }, [data?.settings]);
 
   const parsedWindowDays = Number.parseInt(windowDaysInput, 10);
   const parsedMaxPageSize = Number.parseInt(maxPageSizeInput, 10);
+  const parsedMaxInitialMessages = Number.parseInt(maxInitialMessagesInput, 10);
 
   const windowDaysValid =
     windowDaysInput.trim() !== "" &&
@@ -106,17 +112,27 @@ export function MailSyncSettingsSection({
     parsedMaxPageSize >= MIN_PAGE_SIZE &&
     parsedMaxPageSize <= MAX_PAGE_SIZE;
 
+  const maxInitialMessagesValid =
+    maxInitialMessagesInput.trim() !== "" &&
+    Number.isInteger(parsedMaxInitialMessages) &&
+    parsedMaxInitialMessages >= MIN_INITIAL_MESSAGES &&
+    parsedMaxInitialMessages <= MAX_INITIAL_MESSAGES;
+
+  const allValid =
+    windowDaysValid && maxPageSizeValid && maxInitialMessagesValid;
+
   const isDirty = Boolean(
     data?.settings &&
       (parsedWindowDays !== data.settings.syncWindowDays ||
         includeInbox !== data.settings.includeInbox ||
-        parsedMaxPageSize !== data.settings.maxPageSize),
+        parsedMaxPageSize !== data.settings.maxPageSize ||
+        parsedMaxInitialMessages !== data.settings.maxInitialMessages),
   );
 
   const persistSettings = async () => {
-    if (!windowDaysValid || !maxPageSizeValid) {
+    if (!allValid) {
       toastError({
-        description: `Enter ${MIN_WINDOW_DAYS}-${MAX_WINDOW_DAYS} days and ${MIN_PAGE_SIZE}-${MAX_PAGE_SIZE} emails per batch.`,
+        description: `Enter ${MIN_WINDOW_DAYS}-${MAX_WINDOW_DAYS} days, ${MIN_INITIAL_MESSAGES}-${MAX_INITIAL_MESSAGES} max initial emails, and ${MIN_PAGE_SIZE}-${MAX_PAGE_SIZE} emails per batch.`,
       });
       return false;
     }
@@ -131,6 +147,7 @@ export function MailSyncSettingsSection({
         syncWindowDays: parsedWindowDays,
         includeInbox,
         maxPageSize: parsedMaxPageSize,
+        maxInitialMessages: parsedMaxInitialMessages,
       }),
     });
 
@@ -150,7 +167,7 @@ export function MailSyncSettingsSection({
       if (ok) {
         toastSuccess({
           description:
-            "Mail sync settings saved. Use Re-sync this browser to apply a new history window immediately.",
+            "Mail sync settings saved. Use Re-sync this browser to apply a new history window or message cap immediately.",
         });
       }
     } catch {
@@ -216,7 +233,7 @@ export function MailSyncSettingsSection({
             <ItemContent>
               <ItemTitle className="flex items-center gap-1.5">
                 <span>Mail sync history window</span>
-                <InfoTooltip text="Limits how many days of past email the /mail app downloads during initial sync. Limiting history lets initial sync finish quickly so real-time updates (new emails, archives, and AI label changes) take over immediately. Recommended: 60-90 days (0 = entire Gmail archive). Live search still queries all of Gmail." />
+                <InfoTooltip text="Limits how many days of past email the /mail app downloads during initial sync. Limiting history lets initial sync finish quickly so real-time updates (new emails, archives, and AI label changes) take over immediately. Recommended: 30-90 days (0 = entire Gmail archive). Live search still queries all of Gmail." />
               </ItemTitle>
               <ItemDescription>
                 Days of history downloaded into this browser&apos;s local mail
@@ -235,6 +252,33 @@ export function MailSyncSettingsSection({
                 value={windowDaysInput}
               />
               <span className="text-sm text-muted-foreground">days</span>
+            </ItemActions>
+          </Item>
+
+          <ItemSeparator />
+          <Item size="sm">
+            <ItemContent>
+              <ItemTitle className="flex items-center gap-1.5">
+                <span>Max initial emails</span>
+                <InfoTooltip text="Caps the total number of emails downloaded during a browser's one-time initial sync so phones finish cleanly in ~1 minute before sleeping and switch to instant real-time /changes sync. Recommended: 300-500 (0 = no cap). All new emails going forward accumulate automatically, and live search still queries all of Gmail." />
+              </ItemTitle>
+              <ItemDescription>
+                Maximum emails fetched during initial sync (default 300; 0 =
+                unlimited). Keeps phone sync under ~1 minute.
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions className="flex items-center gap-2">
+              <Input
+                aria-label="Max initial emails"
+                className="h-8 w-24 text-right"
+                max={MAX_INITIAL_MESSAGES}
+                min={MIN_INITIAL_MESSAGES}
+                onChange={(e) => setMaxInitialMessagesInput(e.target.value)}
+                step={50}
+                type="number"
+                value={maxInitialMessagesInput}
+              />
+              <span className="text-sm text-muted-foreground">emails</span>
             </ItemActions>
           </Item>
 
@@ -264,7 +308,7 @@ export function MailSyncSettingsSection({
             <ItemContent>
               <ItemTitle className="flex items-center gap-1.5">
                 <span>Max sync batch size</span>
-                <InfoTooltip text="Maximum messages fetched per initial sync page. Post-May 2026 Google Cloud projects are capped at 6,000 Gmail API quota units/minute per user. Recommended: 10-15 to avoid 403 rate-limit retries; 25-30 only on older 15,000-unit projects." />
+                <InfoTooltip text="Maximum messages fetched per initial sync page (server-paced across devices). Post-May 2026 Google Cloud projects are capped at 6,000 Gmail API quota units/minute per user. Recommended: 10-15 to avoid 403 rate-limit retries; 25-30 only on older 15,000-unit projects." />
               </ItemTitle>
               <ItemDescription>
                 Emails fetched per initial sync page (5-50; default 15 for
@@ -291,7 +335,7 @@ export function MailSyncSettingsSection({
             <ItemContent>
               <ItemTitle className="flex items-center gap-1.5">
                 <span>Apply &amp; re-sync browser mail cache</span>
-                <InfoTooltip text="Changing the history window only takes effect on a fresh initial sync. 'Save & Re-sync this browser' clears only this browser's local OPFS mail database (without logging you out) and immediately re-syncs using your saved window." />
+                <InfoTooltip text="Changing the history window or max initial emails only takes effect on a fresh initial sync. 'Save & Re-sync this browser' clears only this browser's local OPFS mail database (without logging you out) and immediately re-syncs cleanly." />
               </ItemTitle>
               <ItemDescription>
                 Save settings or wipe this browser&apos;s local mail cache to
@@ -302,13 +346,7 @@ export function MailSyncSettingsSection({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={
-                  !isDirty ||
-                  !windowDaysValid ||
-                  !maxPageSizeValid ||
-                  isSaving ||
-                  isResyncing
-                }
+                disabled={!isDirty || !allValid || isSaving || isResyncing}
                 loading={isSaving}
                 onClick={handleSave}
               >
@@ -317,12 +355,7 @@ export function MailSyncSettingsSection({
               <Button
                 size="sm"
                 variant="default"
-                disabled={
-                  !windowDaysValid ||
-                  !maxPageSizeValid ||
-                  isSaving ||
-                  isResyncing
-                }
+                disabled={!allValid || isSaving || isResyncing}
                 loading={isResyncing}
                 onClick={handleSaveAndResync}
               >

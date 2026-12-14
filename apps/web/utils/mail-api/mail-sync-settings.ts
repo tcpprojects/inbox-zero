@@ -6,10 +6,14 @@ export const MAIL_SYNC_MIN_WINDOW_DAYS = 0;
 export const MAIL_SYNC_MAX_WINDOW_DAYS = 3650;
 export const MAIL_SYNC_MIN_PAGE_SIZE = 5;
 export const MAIL_SYNC_MAX_PAGE_SIZE = 50;
+export const MAIL_SYNC_MIN_INITIAL_MESSAGES = 0;
+export const MAIL_SYNC_MAX_INITIAL_MESSAGES = 10000;
 
-export const DEFAULT_MAIL_SYNC_WINDOW_DAYS = 90;
+export const DEFAULT_MAIL_SYNC_WINDOW_DAYS = 30;
 export const DEFAULT_MAIL_SYNC_INCLUDE_INBOX = true;
 export const DEFAULT_MAIL_ENUMERATION_MAX_PAGE_SIZE = 15;
+export const DEFAULT_MAIL_ENUMERATION_MAX_MESSAGES = 300;
+export const DEFAULT_MAIL_ENUMERATION_PACE_MS = 2500;
 
 export const mailSyncSettingsSchema = z.object({
   syncWindowDays: z
@@ -23,6 +27,11 @@ export const mailSyncSettingsSchema = z.object({
     .int()
     .min(MAIL_SYNC_MIN_PAGE_SIZE)
     .max(MAIL_SYNC_MAX_PAGE_SIZE),
+  maxInitialMessages: z
+    .number()
+    .int()
+    .min(MAIL_SYNC_MIN_INITIAL_MESSAGES)
+    .max(MAIL_SYNC_MAX_INITIAL_MESSAGES),
 });
 
 export type MailSyncSettings = z.infer<typeof mailSyncSettingsSchema>;
@@ -65,7 +74,22 @@ export function getDefaultMailSyncSettings(): MailSyncSettings {
       MAIL_SYNC_MIN_PAGE_SIZE,
       MAIL_SYNC_MAX_PAGE_SIZE,
     ),
+    maxInitialMessages: parseEnvInt(
+      process.env.MAIL_ENUMERATION_MAX_MESSAGES,
+      DEFAULT_MAIL_ENUMERATION_MAX_MESSAGES,
+      MAIL_SYNC_MIN_INITIAL_MESSAGES,
+      MAIL_SYNC_MAX_INITIAL_MESSAGES,
+    ),
   };
+}
+
+export function getEnumerationPaceMs(): number {
+  return parseEnvInt(
+    process.env.MAIL_ENUMERATION_PACE_MS,
+    DEFAULT_MAIL_ENUMERATION_PACE_MS,
+    0,
+    30000,
+  );
 }
 
 function mailSyncSettingsRedisKey(emailAccountId: string): string {
@@ -84,7 +108,9 @@ export async function getMailSyncSettings(
 
     const raw =
       typeof stored === "string" ? (JSON.parse(stored) as unknown) : stored;
-    const parsed = mailSyncSettingsSchema.safeParse(raw);
+    if (!raw || typeof raw !== "object") return defaults;
+    const merged = { ...defaults, ...(raw as Record<string, unknown>) };
+    const parsed = mailSyncSettingsSchema.safeParse(merged);
     if (parsed.success) return parsed.data;
     return defaults;
   } catch {
@@ -110,4 +136,57 @@ export function buildGmailEnumerationQuery(
   if (settings.syncWindowDays <= 0) return undefined;
   const dateClause = `newer_than:${settings.syncWindowDays}d`;
   return settings.includeInbox ? `in:inbox OR ${dateClause}` : dateClause;
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  if (signal?.aborted) {
+    return Promise.reject(signal.reason ?? new Error("Aborted"));
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new Error("Aborted"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/**
+ * Coordinates Gmail initial-sync pages per account across all open devices
+ * (Mac + phone) so concurrent enumeration stays below Google's 6,000 units/min
+ * per-user quota and never triggers 403 retry storms.
+ */
+export async function paceGmailEnumeration(
+  emailAccountId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const paceMs = getEnumerationPaceMs();
+  if (paceMs <= 0) return;
+
+  const key = `mail-enum-pace:${emailAccountId}`;
+  const deadline = Date.now() + 15_000;
+
+  while (Date.now() < deadline) {
+    if (signal?.aborted) {
+      throw signal.reason ?? new Error("Aborted");
+    }
+    try {
+      const acquired = await redis.set(key, "1", { nx: true, px: paceMs });
+      if (acquired) return;
+      const ttlMs = await redis.pttl(key);
+      const waitMs =
+        typeof ttlMs === "number" && ttlMs > 0
+          ? Math.min(ttlMs + 50, 1500)
+          : Math.min(paceMs, 500);
+      await sleepAbortable(waitMs, signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return;
+    }
+  }
 }
