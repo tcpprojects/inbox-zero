@@ -11,6 +11,7 @@ import type { MailUiHost } from "./host";
 import { prepareInlineImages } from "./prepare-inline-images";
 import { linkifyPlainText } from "./linkify";
 import { sanitizeMailHtml } from "./sanitize-html";
+import { applyDarkEmailTheme } from "./dark-email-theme";
 
 const SANS_FONT_STACK = `ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
 const BODY_TYPE = { fontSize: "14.5px", lineHeight: 1.65 } as const;
@@ -272,7 +273,25 @@ export function buildMailHtmlDocument({
   // cid: images can only paint as broken until their attachment downloads
   // and the html is rewritten to blob URLs, so they stay hidden until then.
   const defaultFontCss = hasHeavyStyling
-    ? `
+    ? isDarkMode
+      ? `
+      :root {
+        color-scheme: dark;
+        background-color: #2d2f34;
+        color: #e9eaec;
+      }
+      body {
+        background-color: #2d2f34;
+        color: #e9eaec;
+        font-family: ${SANS_FONT_STACK};
+        overflow-wrap: anywhere;
+      }
+      a { color: #8ab4f8; }
+      table { max-width: 100% !important; overflow-x: auto; }
+      img { max-width: 100% !important; height: auto; }
+      img[src^="cid:" i] { visibility: hidden; }
+  `
+      : `
       :root {
         color-scheme: light;
         background-color: white;
@@ -391,7 +410,8 @@ export function buildMailHtmlDocument({
     defaultFontCss: `${defaultFontCss}\n::selection { background-color: Highlight; }${
       remoteImagesPending ? PENDING_REMOTE_IMAGE_CSS : ""
     }`,
-    shouldDisableAuthoredDarkColorScheme: hasHeavyStyling,
+    shouldDisableAuthoredDarkColorScheme: hasHeavyStyling && !isDarkMode,
+    shouldApplyDarkEmailRemap: hasHeavyStyling && isDarkMode,
   });
 }
 
@@ -418,8 +438,8 @@ const PENDING_REMOTE_IMAGE_CSS = `
         visibility: hidden;
       }`;
 
-export function shouldApplyDarkMailTheme(html: string, isDarkMode: boolean) {
-  return isDarkMode && !isDesignedHtmlEmail(html);
+export function shouldApplyDarkMailTheme(_html: string, isDarkMode: boolean) {
+  return isDarkMode;
 }
 
 export function getMailHtmlDocumentKey(html: string, isDarkMode: boolean) {
@@ -682,6 +702,7 @@ type StructuredMailHtmlDocumentInput = {
   contentSecurityPolicy: string;
   defaultFontCss: string;
   shouldDisableAuthoredDarkColorScheme: boolean;
+  shouldApplyDarkEmailRemap: boolean;
 };
 
 function buildStructuredMailHtmlDocument({
@@ -691,11 +712,14 @@ function buildStructuredMailHtmlDocument({
   contentSecurityPolicy,
   defaultFontCss,
   shouldDisableAuthoredDarkColorScheme,
+  shouldApplyDarkEmailRemap,
 }: StructuredMailHtmlDocumentInput) {
   const mailDocument = new DOMParser().parseFromString(html || "", "text/html");
 
   if (shouldDisableAuthoredDarkColorScheme) {
     disableAuthoredDarkColorScheme(mailDocument);
+  } else if (shouldApplyDarkEmailRemap) {
+    applyDarkEmailTheme(mailDocument);
   }
 
   prependMailDocumentHead(mailDocument, {

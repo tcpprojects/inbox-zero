@@ -4,12 +4,15 @@ import { isCalendarInvitationMessage } from "@/utils/calendar/invitations/detect
 import { useCallback, useMemo, useState, useRef, useEffect } from "react";
 import {
   ForwardIcon,
+  MoonIcon,
   ReplyAllIcon,
   ReplyIcon,
+  SunIcon,
   ChevronsUpDownIcon,
   ChevronsDownUpIcon,
   UserSearchIcon,
 } from "lucide-react";
+import { useTheme } from "next-themes";
 import { Tooltip } from "@/components/Tooltip";
 import {
   extractEmailAddress,
@@ -144,6 +147,8 @@ export function EmailMessage({
   concealed?: boolean;
 }) {
   const { emailAccountId } = useAccount();
+  const { resolvedTheme } = useTheme();
+  const [forceLightMode, setForceLightMode] = useState(false);
   const { poppedOutDraftSessionId } = useComposeModal();
   const threadTranslation = useThreadTranslation(
     emailAccountId,
@@ -385,6 +390,12 @@ export function EmailMessage({
           toggleDetails={toggleDetails}
           hasDraft={hasDraft || visibleDrafts.length > 0}
           sentMessageOpen={sentMessageOpen}
+          forceLightMode={forceLightMode}
+          onToggleLightMode={
+            resolvedTheme === "dark" && expanded && Boolean(message.textHtml)
+              ? () => setForceLightMode((prev) => !prev)
+              : undefined
+          }
         />
       </div>
 
@@ -429,6 +440,7 @@ export function EmailMessage({
                 inlineAttachments={message.inline}
                 sendOperationId={sendOperationId}
                 messageId={message.id}
+                forceLightMode={forceLightMode}
               />
             ) : (
               <PlainEmail text={message.textPlain || ""} />
@@ -526,6 +538,8 @@ function MessageHeader({
   onToggleKeyDown,
   hasDraft,
   sentMessageOpen,
+  forceLightMode = false,
+  onToggleLightMode,
 }: {
   message: ParsedMessage;
   menu?: React.ReactNode;
@@ -541,6 +555,8 @@ function MessageHeader({
   onToggleKeyDown: React.KeyboardEventHandler<HTMLElement>;
   hasDraft: boolean;
   sentMessageOpen?: SentMessageOpenState;
+  forceLightMode?: boolean;
+  onToggleLightMode?: () => void;
 }) {
   const { t, i18n } = useLingui();
   const { emailAccount, emailAccountId, userEmail } = useAccount();
@@ -705,8 +721,39 @@ function MessageHeader({
         )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {(showReplyButton || menu) && (
-          <span className="flex shrink-0 items-center transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100 sm:opacity-0">
+        {(showReplyButton || menu || onToggleLightMode) && (
+          <span
+            className={cn(
+              "flex shrink-0 items-center transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100",
+              !forceLightMode && "sm:opacity-0",
+            )}
+          >
+            {onToggleLightMode && (
+              <Tooltip
+                content={
+                  forceLightMode ? "View in dark mode" : "View in light mode"
+                }
+              >
+                <Button
+                  aria-label={
+                    forceLightMode ? "View in dark mode" : "View in light mode"
+                  }
+                  className={forceLightMode ? "text-foreground" : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleLightMode();
+                  }}
+                  size="iconXs"
+                  variant="ghostMuted"
+                >
+                  {forceLightMode ? (
+                    <MoonIcon className="size-3.5" />
+                  ) : (
+                    <SunIcon className="size-3.5" />
+                  )}
+                </Button>
+              </Tooltip>
+            )}
             {showReplyButton && (
               <>
                 <Tooltip shortcuts={["reply"]}>

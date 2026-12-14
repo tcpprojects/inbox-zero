@@ -52,6 +52,7 @@ export function HtmlEmail({
   onForwardMessage,
   onNavigateMessage,
   onFocusMessage,
+  forceLightMode = false,
 }: {
   html: string;
   messageId: string;
@@ -62,6 +63,7 @@ export function HtmlEmail({
   onForwardMessage?: () => void;
   onNavigateMessage?: (direction: -1 | 1) => void;
   onFocusMessage?: () => void;
+  forceLightMode?: boolean;
 }) {
   const { t } = useLingui();
   const cacheKey = inlineImageCacheKey(
@@ -84,7 +86,7 @@ export function HtmlEmail({
   );
   const renderHtml = rendered.html;
   const { resolvedTheme } = useTheme();
-  const isDarkMode = resolvedTheme === "dark";
+  const isDarkMode = resolvedTheme === "dark" && !forceLightMode;
 
   useEffect(() => retainInlineImages(cacheKey), [cacheKey]);
 
@@ -203,7 +205,13 @@ export function HtmlEmail({
   };
 
   return (
-    <div className="relative min-w-0 overflow-x-hidden">
+    <div
+      className={
+        forceLightMode && resolvedTheme === "dark"
+          ? "relative min-w-0 overflow-x-hidden rounded-md bg-white p-2"
+          : "relative min-w-0 overflow-x-hidden"
+      }
+    >
       <BufferedMailHtmlFrame
         srcDoc={srcDoc}
         documentKey={documentKey}
