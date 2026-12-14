@@ -26,10 +26,6 @@ export default async function WelcomeRedirectPage(props: {
   if (!user) redirect("/logout");
   if (searchParams.force) redirect("/onboarding");
   if (user.completedOnboardingAt) {
-    const wantsMail =
-      env.NEXT_PUBLIC_MAIL_APP_ENABLED &&
-      (searchParams.mode === "mail" || user.signupIntent === "MAIL_CLIENT");
-
     // Opening the email app from an AI-assistant account means they now use
     // both.
     if (
@@ -43,7 +39,9 @@ export default async function WelcomeRedirectPage(props: {
       });
     }
 
-    await redirectToEmailAccountPath(wantsMail ? "/mail" : "/automation");
+    await redirectToEmailAccountPath(
+      env.NEXT_PUBLIC_MAIL_APP_ENABLED ? "/mail" : "/automation",
+    );
   }
 
   if (user.premiumId) {
