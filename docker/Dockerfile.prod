@@ -124,15 +124,15 @@ RUN npx prisma generate --schema=apps/web/prisma/schema.prisma
 
 # Legacy deploy reports the @sqlite.org/sqlite-wasm patch as unused. That patch
 # only touches browser worker code, which next build has already bundled.
-RUN cd /app/apps/web \
+RUN --mount=type=cache,id=inbox-zero-next-cache,target=/app/apps/web/.next/cache \
+ cd /app/apps/web \
  && pnpm exec lingui extract-template \
  && pnpm exec next build \
  && pnpm exec serwist build serwist.config.mjs \
  && cd /app \
  && export pnpm_config_allow_unused_patches=true \
  && pnpm --filter inbox-zero-ai deploy --legacy --prod /tmp/apps/web \
- && pnpm --filter @inboxzero/worker deploy --legacy --prod /tmp/apps/worker \
- && rm -rf apps/web/.next/cache
+ && pnpm --filter @inboxzero/worker deploy --legacy --prod /tmp/apps/worker
 
 RUN rm -f /app/apps/web/.env /app/apps/web/.next/standalone/apps/web/.env
 
@@ -142,6 +142,16 @@ WORKDIR /app
 
 # Install openssl for Prisma
 RUN apk add --no-cache openssl
+
+# Install the Prisma CLI and copy runtime scripts before app build outputs so
+# these layers stay cached across UI/code edits (and skip re-upload to registry)
+COPY apps/web/package.json /tmp/web-package.json
+RUN npm install -g "prisma@$(node -p "require('/tmp/web-package.json').dependencies.prisma")" \
+ && rm /tmp/web-package.json
+# Set NODE_PATH so prisma/config imports resolve correctly
+ENV NODE_PATH=/usr/local/lib/node_modules
+COPY docker/scripts /app/docker/scripts
+RUN chmod +x /app/docker/scripts/*.sh
 
 # Copy the standalone server output (contains node_modules subset + server.js)
 COPY --from=builder /app/apps/web/.next/standalone ./
@@ -155,18 +165,6 @@ COPY --from=builder /tmp/apps/worker ./apps/worker
 # Fail the image build if the standalone server is missing traced runtime deps.
 RUN test -f apps/web/server.js \
  && node -e "require('node:module').createRequire('/app/apps/web/server.js')('next')"
-
-# Copy runtime scripts
-COPY docker/scripts /app/docker/scripts
-RUN chmod +x /app/docker/scripts/*.sh
-
-# Install the Prisma CLI for migrations at the app's version so new schema
-# features are understood by `migrate deploy`
-COPY apps/web/package.json /tmp/web-package.json
-RUN npm install -g "prisma@$(node -p "require('/tmp/web-package.json').dependencies.prisma")" \
- && rm /tmp/web-package.json
-# Set NODE_PATH so prisma/config imports resolve correctly
-ENV NODE_PATH=/usr/local/lib/node_modules
 
 EXPOSE 3000
 
