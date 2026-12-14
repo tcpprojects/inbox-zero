@@ -281,7 +281,7 @@ export function MailSidebar({
     !activeFolderId &&
     categories.some((category) => category.type === activeType);
   const [showCategories, setShowCategories] = useState(isCategoryActive);
-  const [showLabels, setShowLabels] = useState(true);
+  const [showLabels, setShowLabels] = useState(Boolean(activeLabelId));
   const [showHiddenLabels, setShowHiddenLabels] = useState(false);
   // Nothing in the rail can toggle a group, so there a group follows the open
   // view rather than a stored choice, which would otherwise be a one-way door.
