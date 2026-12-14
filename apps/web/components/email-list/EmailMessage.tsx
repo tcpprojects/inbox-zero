@@ -364,22 +364,29 @@ export function EmailMessage({
         !expanded && "hover:bg-muted/40",
       )}
     >
-      <MessageHeader
-        expanded={expanded}
-        message={message}
-        menu={menu}
-        onForward={onForward}
-        onOpenSenderContext={onOpenSenderContext}
-        onReply={onReply}
-        onReplyAll={onReplyAll}
-        onToggle={onToggle}
-        onToggleKeyDown={onMessageKeyDown}
-        showDetails={showDetails}
-        showReplyButton={showReplyButton}
-        toggleDetails={toggleDetails}
-        hasDraft={hasDraft || visibleDrafts.length > 0}
-        sentMessageOpen={sentMessageOpen}
-      />
+      <div
+        className={cn(
+          expanded &&
+            "sticky top-[var(--mail-reader-toolbar-height,0px)] z-[9] -mx-3 -mt-2.5 rounded-t border-b border-border bg-card px-3 py-2.5 sm:-mx-4 sm:px-4",
+        )}
+      >
+        <MessageHeader
+          expanded={expanded}
+          message={message}
+          menu={menu}
+          onForward={onForward}
+          onOpenSenderContext={onOpenSenderContext}
+          onReply={onReply}
+          onReplyAll={onReplyAll}
+          onToggle={onToggle}
+          onToggleKeyDown={onMessageKeyDown}
+          showDetails={showDetails}
+          showReplyButton={showReplyButton}
+          toggleDetails={toggleDetails}
+          hasDraft={hasDraft || visibleDrafts.length > 0}
+          sentMessageOpen={sentMessageOpen}
+        />
+      </div>
 
       {expanded && (
         // Aligns the body with the sender's name rather than the avatar.

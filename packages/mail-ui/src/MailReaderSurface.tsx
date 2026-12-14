@@ -78,7 +78,7 @@ export function MailReaderToolbar({
     renderActionTooltip(button, renderButton(button));
 
   return (
-    <div className="flex flex-wrap items-start gap-x-4 gap-y-3 pb-3">
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 pb-2.5 sm:gap-x-4 sm:gap-y-3 sm:pb-3">
       <div className="flex items-center gap-1">
         {renderButton({
           action: "back",
@@ -89,7 +89,7 @@ export function MailReaderToolbar({
         })}
       </div>
 
-      <div className="min-w-56 flex-1">
+      <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 items-center gap-2">
             {isStarred && (
@@ -100,7 +100,7 @@ export function MailReaderToolbar({
                 title={text.starredConversation}
               />
             )}
-            <h1 className="font-title font-medium text-2xl text-foreground leading-tight tracking-tight">
+            <h1 className="font-title font-medium text-base text-foreground leading-snug tracking-tight sm:text-lg">
               {subject}
             </h1>
           </div>

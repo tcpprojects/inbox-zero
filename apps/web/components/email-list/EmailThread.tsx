@@ -14,6 +14,7 @@ import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react";
 import { Tooltip } from "@/components/Tooltip";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { EmailMessage } from "@/components/email-list/EmailMessage";
+import { StickyThreadToolbar } from "@/components/email-list/StickyThreadToolbar";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useReplyDrafts } from "@/hooks/useReplyDrafts";
 import { ThreadDeliveryStatus } from "@/components/email-list/ThreadDeliveryStatus";
@@ -392,11 +393,15 @@ export function EmailThread({
       threadId={threadId}
     >
       <div className="min-w-0" ref={threadRef}>
-        {renderToolbar?.({
-          allExpanded,
-          canExpand: organizedMessages.length > 1,
-          onToggleAll: toggleAll,
-        })}
+        {renderToolbar && (
+          <StickyThreadToolbar>
+            {renderToolbar({
+              allExpanded,
+              canExpand: organizedMessages.length > 1,
+              onToggleAll: toggleAll,
+            })}
+          </StickyThreadToolbar>
+        )}
         {withHeader && (
           <div className="flex items-center justify-between">
             <div className="font-semibold text-2xl text-foreground">
