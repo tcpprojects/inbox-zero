@@ -7,6 +7,7 @@ export type MailReaderToolbarButton = {
     | "collapse_all"
     | "archive"
     | "move_to_inbox"
+    | "delete"
     | "mark_read"
     | "mark_unread";
   ariaLabel: string;
@@ -25,6 +26,9 @@ export type MailReaderToolbarProps = {
   onArchive: () => void;
   /** Replaces Archive when the thread is already out of the inbox. */
   onMoveToInbox?: () => void;
+  onDelete?: () => void;
+  onToggleStar?: () => void;
+  starControl?: ReactNode;
   onMarkRead: () => void;
   onMarkUnread: () => void;
   menu?: ReactNode;
@@ -55,6 +59,8 @@ export function MailReaderToolbar({
   onBackToInbox,
   onArchive,
   onMoveToInbox,
+  onDelete,
+  starControl,
   onMarkRead,
   onMarkUnread,
   menu,
@@ -78,21 +84,69 @@ export function MailReaderToolbar({
     renderActionTooltip(button, renderButton(button));
 
   return (
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-2 pb-2.5 sm:gap-x-4 sm:gap-y-3 sm:pb-3">
-      <div className="flex items-center gap-1">
-        {renderButton({
-          action: "back",
-          ariaLabel: "Back to inbox",
-          title: "Back to inbox",
-          icon: icons?.back,
-          onClick: onBackToInbox,
-        })}
+    <>
+      <div className="sticky top-0 z-20 -mx-2 -mt-4 flex items-center gap-2 bg-muted/95 px-2 py-2.5 backdrop-blur-sm sm:-mx-6 sm:-mt-5 sm:px-6 sm:py-3 dark:bg-background/95">
+        <div className="flex items-center gap-1">
+          {renderButton({
+            action: "back",
+            ariaLabel: "Back to inbox",
+            title: "Back to inbox",
+            icon: icons?.back,
+            onClick: onBackToInbox,
+          })}
+        </div>
+
+        <div
+          aria-label={text.threadActions}
+          className="ml-auto flex items-center gap-1.5 sm:gap-2"
+          role="group"
+        >
+          {messageExpansion?.canExpand
+            ? renderButton({
+                action: expansionAction,
+                ariaLabel: expansionLabel,
+                title: expansionLabel,
+                icon: icons?.[expansionAction],
+                onClick: messageExpansion.onToggleAll,
+              })
+            : null}
+          {actionButton(
+            onMoveToInbox
+              ? {
+                  action: "move_to_inbox",
+                  ariaLabel: "Move to inbox",
+                  icon: icons?.move_to_inbox,
+                  onClick: onMoveToInbox,
+                }
+              : {
+                  action: "archive",
+                  ariaLabel: "Archive",
+                  icon: icons?.archive,
+                  onClick: onArchive,
+                },
+          )}
+          {onDelete
+            ? actionButton({
+                action: "delete",
+                ariaLabel: "Delete",
+                icon: icons?.delete,
+                onClick: onDelete,
+              })
+            : null}
+          {actionButton({
+            action: readAction,
+            ariaLabel: readLabel,
+            icon: icons?.[readAction],
+            onClick: isUnread ? onMarkRead : onMarkUnread,
+          })}
+          {menu}
+        </div>
       </div>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {isStarred && (
+      <div className="flex items-start gap-3 px-2 pt-2 pb-3 sm:px-1 sm:pt-3 sm:pb-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            {isStarred && !starControl && (
               <span
                 aria-label={text.starredConversation}
                 className="size-1.5 shrink-0 rounded-full bg-yellow-400"
@@ -100,52 +154,19 @@ export function MailReaderToolbar({
                 title={text.starredConversation}
               />
             )}
-            <h1 className="font-title font-medium text-base text-foreground leading-snug tracking-tight sm:text-lg">
+            <h1 className="font-title font-normal text-foreground text-xl leading-snug tracking-tight sm:text-[22px]">
               {subject}
             </h1>
+            {labelChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {labelChips}
+              </div>
+            )}
           </div>
-          {labelChips}
         </div>
+        {starControl ? <div className="mt-0.5 shrink-0">{starControl}</div> : null}
       </div>
-
-      <div
-        aria-label={text.threadActions}
-        className="ml-auto flex flex-wrap items-center gap-1.5"
-        role="group"
-      >
-        {messageExpansion?.canExpand
-          ? renderButton({
-              action: expansionAction,
-              ariaLabel: expansionLabel,
-              title: expansionLabel,
-              icon: icons?.[expansionAction],
-              onClick: messageExpansion.onToggleAll,
-            })
-          : null}
-        {actionButton(
-          onMoveToInbox
-            ? {
-                action: "move_to_inbox",
-                ariaLabel: "Move to inbox",
-                icon: icons?.move_to_inbox,
-                onClick: onMoveToInbox,
-              }
-            : {
-                action: "archive",
-                ariaLabel: "Archive",
-                icon: icons?.archive,
-                onClick: onArchive,
-              },
-        )}
-        {actionButton({
-          action: readAction,
-          ariaLabel: readLabel,
-          icon: icons?.[readAction],
-          onClick: isUnread ? onMarkRead : onMarkUnread,
-        })}
-        {menu}
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -155,6 +176,7 @@ export type MailReaderSurfaceProps = {
   children: ReactNode;
   containerRef?: Ref<HTMLDivElement>;
   sidePanel?: ReactNode;
+  footer?: ReactNode;
   localAvailability?: {
     hasMore: boolean;
     loadingMore: boolean;
@@ -173,6 +195,7 @@ export function MailReaderSurface({
   children,
   containerRef,
   sidePanel,
+  footer,
   localAvailability,
   renderLoadMoreButton = ({ disabled, loading, onClick }) => (
     <button disabled={disabled} onClick={onClick} type="button">
@@ -182,22 +205,25 @@ export function MailReaderSurface({
 }: MailReaderSurfaceProps) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1" ref={containerRef}>
-      <div
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-muted dark:bg-background"
-        data-detail-selection-settled={detailSelectionSettled}
-        data-mail-reader=""
-        data-testid="thread-reader"
-      >
-        <div className={readerMeasure({ layout })}>
-          {localAvailability?.hasMore
-            ? renderLoadMoreButton({
-                disabled: localAvailability.loadingMore,
-                loading: localAvailability.loadingMore,
-                onClick: () => localAvailability.loadMore(),
-              })
-            : null}
-          {children}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/50 dark:bg-background">
+        <div
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+          data-detail-selection-settled={detailSelectionSettled}
+          data-mail-reader=""
+          data-testid="thread-reader"
+        >
+          <div className={readerMeasure({ layout })}>
+            {localAvailability?.hasMore
+              ? renderLoadMoreButton({
+                  disabled: localAvailability.loadingMore,
+                  loading: localAvailability.loadingMore,
+                  onClick: () => localAvailability.loadMore(),
+                })
+              : null}
+            {children}
+          </div>
         </div>
+        {footer}
       </div>
       {sidePanel}
     </div>

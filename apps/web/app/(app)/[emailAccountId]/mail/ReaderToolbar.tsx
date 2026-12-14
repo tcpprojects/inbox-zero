@@ -10,9 +10,11 @@ import {
   ArrowLeftIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
-  MessageCircleIcon,
   MailIcon,
   MailOpenIcon,
+  SparklesIcon,
+  StarIcon,
+  Trash2Icon,
 } from "lucide-react";
 import {
   MailReaderToolbar,
@@ -23,11 +25,13 @@ import type { EmailMessageCellLabel } from "@/components/EmailMessageCellLabels"
 import { Tooltip } from "@/components/Tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/utils";
 
 type ReaderToolbarProps = {
   subject: string;
   isStarred: boolean;
   isUnread: boolean;
+  isInInbox?: boolean;
   labels: EmailMessageCellLabel[];
   /**
    * Chips navigate to a label's view and nothing else: a label carries no
@@ -40,6 +44,8 @@ type ReaderToolbarProps = {
   onArchive: () => void;
   /** Set when the thread is already archived; swaps out the Archive button. */
   onMoveToInbox?: () => void;
+  onDelete?: () => void;
+  onToggleStar?: () => void;
   onMarkRead: () => void;
   onMarkUnread: () => void;
   showChat?: boolean;
@@ -60,12 +66,15 @@ export function ReaderToolbar({
   subject,
   isStarred,
   isUnread,
+  isInInbox = false,
   labels,
   labelHref,
   onRemoveLabel,
   onBackToInbox,
   onArchive,
   onMoveToInbox,
+  onDelete,
+  onToggleStar,
   onMarkRead,
   onMarkUnread,
   menu,
@@ -77,36 +86,50 @@ export function ReaderToolbar({
   return (
     <MailReaderToolbar
       icons={{
-        archive: <ArchiveIcon className="size-3.5" />,
-        back: <ArrowLeftIcon className="size-3.5" />,
-        collapse_all: <ChevronsDownUpIcon className="size-3.5" />,
-        expand_all: <ChevronsUpDownIcon className="size-3.5" />,
-        mark_read: <MailOpenIcon className="size-3.5" />,
-        move_to_inbox: <ArchiveRestoreIcon className="size-3.5" />,
-        mark_unread: <MailIcon className="size-3.5" />,
+        archive: <ArchiveIcon className="size-[18px] sm:size-4" />,
+        back: <ArrowLeftIcon className="size-5 sm:size-4" />,
+        collapse_all: <ChevronsDownUpIcon className="size-[18px] sm:size-4" />,
+        delete: <Trash2Icon className="size-[18px] sm:size-4" />,
+        expand_all: <ChevronsUpDownIcon className="size-[18px] sm:size-4" />,
+        mark_read: <MailOpenIcon className="size-[18px] sm:size-4" />,
+        move_to_inbox: <ArchiveRestoreIcon className="size-[18px] sm:size-4" />,
+        mark_unread: <MailIcon className="size-[18px] sm:size-4" />,
       }}
       isStarred={isStarred}
       isUnread={isUnread}
-      labelChips={labels.map((label) => (
-        <MailLabelChip
-          color={label.color}
-          href={labelHref(label.id)}
-          key={label.id}
-          name={label.name}
-          onRemove={onRemoveLabel ? () => onRemoveLabel(label.id) : undefined}
-        />
-      ))}
+      labelChips={[
+        ...(isInInbox
+          ? [
+              <span
+                className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-medium text-muted-foreground text-xs leading-4 dark:bg-[#323438] dark:text-[#d0d3d9]"
+                key="system-inbox"
+              >
+                {t`Inbox`}
+              </span>,
+            ]
+          : []),
+        ...labels.map((label) => (
+          <MailLabelChip
+            color={label.color}
+            href={labelHref(label.id)}
+            key={label.id}
+            name={label.name}
+            onRemove={onRemoveLabel ? () => onRemoveLabel(label.id) : undefined}
+          />
+        )),
+      ]}
       menu={
         <>
           {showChat && (
             <Button
               aria-label={t`Chat about this email`}
+              className="size-9 rounded-full sm:size-7 sm:rounded-md"
               title={t`Chat about this email`}
-              size="iconXs"
+              size="icon"
               variant="ghost"
               onClick={() => toggleSidebar(["chat-sidebar"])}
             >
-              <MessageCircleIcon className="size-3.5" />
+              <SparklesIcon className="size-[18px] sm:size-4" />
             </Button>
           )}
           {menu}
@@ -114,10 +137,31 @@ export function ReaderToolbar({
       }
       messageExpansion={messageExpansion}
       onArchive={onArchive}
+      onDelete={onDelete}
       onMoveToInbox={onMoveToInbox}
       onBackToInbox={onBackToInbox}
       onMarkRead={onMarkRead}
       onMarkUnread={onMarkUnread}
+      starControl={
+        onToggleStar ? (
+          <button
+            aria-label={isStarred ? t`Unstar` : t`Star`}
+            aria-pressed={isStarred}
+            className={cn(
+              "flex size-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-8",
+              isStarred
+                ? "text-yellow-400 hover:bg-muted"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+            onClick={onToggleStar}
+            type="button"
+          >
+            <StarIcon
+              className={cn("size-5 sm:size-4", isStarred && "fill-current")}
+            />
+          </button>
+        ) : undefined
+      }
       renderActionTooltip={(button, children) =>
         renderActionTooltip(button, children, i18n)
       }
@@ -137,8 +181,9 @@ function renderButton(button: MailReaderToolbarButton, i18n: I18n) {
   return (
     <Button
       aria-label={label}
+      className="size-9 rounded-full sm:size-7 sm:rounded-md"
       onClick={button.onClick}
-      size="iconXs"
+      size="icon"
       title={button.title ? label : undefined}
       variant="ghost"
     >
@@ -154,6 +199,9 @@ function renderActionTooltip(
 ) {
   if (button.action === "archive") {
     return <Tooltip shortcuts={["archive"]}>{children}</Tooltip>;
+  }
+  if (button.action === "delete") {
+    return <Tooltip shortcuts={["delete"]}>{children}</Tooltip>;
   }
   if (button.action === "move_to_inbox") {
     return <Tooltip content={i18n._(msg`Move to inbox`)}>{children}</Tooltip>;
@@ -176,6 +224,7 @@ const TOOLBAR_BUTTON_LABELS: Record<
   collapse_all: msg`Collapse all messages`,
   archive: msg`Archive`,
   move_to_inbox: msg`Move to inbox`,
+  delete: msg`Delete`,
   mark_read: msg`Mark as read`,
   mark_unread: msg`Mark as unread`,
 };

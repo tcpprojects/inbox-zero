@@ -1,5 +1,6 @@
 import { OpenedConversationAttachments } from "./OpenedConversationAttachments";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -14,7 +15,6 @@ import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react";
 import { Tooltip } from "@/components/Tooltip";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { EmailMessage } from "@/components/email-list/EmailMessage";
-import { StickyThreadToolbar } from "@/components/email-list/StickyThreadToolbar";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useReplyDrafts } from "@/hooks/useReplyDrafts";
 import { ThreadDeliveryStatus } from "@/components/email-list/ThreadDeliveryStatus";
@@ -49,6 +49,8 @@ export function EmailThread({
   showReplyButton,
   autoOpenReplyForMessageId,
   autoOpenForwardForMessageId,
+  composeRequest,
+  onComposerOpenChange,
   topRightComponent,
   onSendSuccess,
   onMarkDone,
@@ -69,6 +71,8 @@ export function EmailThread({
   showReplyButton: boolean;
   autoOpenReplyForMessageId?: string;
   autoOpenForwardForMessageId?: string;
+  composeRequest?: { mode: "reply" | "forward"; nonce: number };
+  onComposerOpenChange?: (open: boolean) => void;
   topRightComponent?: React.ReactNode;
   onSendSuccess?: (
     messageId: string,
@@ -218,6 +222,43 @@ export function EmailThread({
     mode: ReplyDraftMode;
     version: number;
   }>();
+  const [openComposerIds, setOpenComposerIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const handleComposerOpenChange = useCallback(
+    (messageId: string, open: boolean) => {
+      setOpenComposerIds((previous) => {
+        if (previous.has(messageId) === open) return previous;
+        const next = new Set(previous);
+        if (open) next.add(messageId);
+        else next.delete(messageId);
+        return next;
+      });
+    },
+    [],
+  );
+  useEffect(() => {
+    onComposerOpenChange?.(openComposerIds.size > 0);
+  }, [onComposerOpenChange, openComposerIds.size]);
+  useEffect(
+    () => () => onComposerOpenChange?.(false),
+    [onComposerOpenChange],
+  );
+  const lastComposeNonceRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!composeRequest || composeRequest.nonce === lastComposeNonceRef.current)
+      return;
+    lastComposeNonceRef.current = composeRequest.nonce;
+    const targetId = replyAnchor?.id ?? lastMessageId;
+    if (!targetId) return;
+    setActiveCompose({ threadId, messageId: targetId });
+    setExpansionOverrides((previous) => new Map(previous).set(targetId, true));
+    setRecoveredReply((previous) => ({
+      messageId: targetId,
+      mode: composeRequest.mode,
+      version: (previous?.version ?? 0) + 1,
+    }));
+  }, [composeRequest, lastMessageId, replyAnchor?.id, threadId]);
   useEffect(() => {
     const messageId = autoOpenForwardForMessageId ?? autoOpenReplyForMessageId;
     if (messageId) {
@@ -393,15 +434,12 @@ export function EmailThread({
       threadId={threadId}
     >
       <div className="min-w-0" ref={threadRef}>
-        {renderToolbar && (
-          <StickyThreadToolbar>
-            {renderToolbar({
-              allExpanded,
-              canExpand: organizedMessages.length > 1,
-              onToggleAll: toggleAll,
-            })}
-          </StickyThreadToolbar>
-        )}
+        {renderToolbar &&
+          renderToolbar({
+            allExpanded,
+            canExpand: organizedMessages.length > 1,
+            onToggleAll: toggleAll,
+          })}
         {withHeader && (
           <div className="flex items-center justify-between">
             <div className="font-semibold text-2xl text-foreground">
@@ -438,7 +476,7 @@ export function EmailThread({
           </div>
         )}
 
-        <ul className="relative flex flex-col gap-2 pt-1">
+        <ul className="relative flex flex-col gap-[2px] pt-1">
           {enableMessageNavigation && (
             <SelectionBar
               animateSelection={selectedMessageId === selectedId}
@@ -452,24 +490,28 @@ export function EmailThread({
               )}
             />
           )}
-          {organizedMessages.map(({ message, draftMessages, outgoing }) => {
-            const sendOperationId =
-              outgoing?.operationId ?? sendOperationIds?.get(message.id);
-            let autoOpenMode: ReplyDraftMode | undefined;
-            if (autoOpenForwardForMessageId === message.id)
-              autoOpenMode = "forward";
-            else if (autoOpenReplyForMessageId === message.id)
-              autoOpenMode = "reply";
-            const recoveredMode =
-              recoveredReply?.messageId === message.id
-                ? recoveredReply.mode
-                : undefined;
-            const defaultComposeMode =
-              recoveredMode ?? autoOpenMode ?? localDraftModeFor(message);
-            return (
-              <EmailMessage
-                bodyAvailable={!missingBodyIds?.has(message.id)}
-                missingBodyIds={missingBodyIds}
+          {organizedMessages.map(
+            ({ message, draftMessages, outgoing }, index) => {
+              const sendOperationId =
+                outgoing?.operationId ?? sendOperationIds?.get(message.id);
+              let autoOpenMode: ReplyDraftMode | undefined;
+              if (autoOpenForwardForMessageId === message.id)
+                autoOpenMode = "forward";
+              else if (autoOpenReplyForMessageId === message.id)
+                autoOpenMode = "reply";
+              const recoveredMode =
+                recoveredReply?.messageId === message.id
+                  ? recoveredReply.mode
+                  : undefined;
+              const defaultComposeMode =
+                recoveredMode ?? autoOpenMode ?? localDraftModeFor(message);
+              return (
+                <EmailMessage
+                  bodyAvailable={!missingBodyIds?.has(message.id)}
+                  isFirstInThread={index === 0}
+                  isLastInThread={index === organizedMessages.length - 1}
+                  missingBodyIds={missingBodyIds}
+                  onComposerOpenChange={handleComposerOpenChange}
                 onNavigateMessage={
                   enableMessageNavigation
                     ? (direction) =>
@@ -564,7 +606,8 @@ export function EmailThread({
                 }
               />
             );
-          })}
+          },
+          )}
         </ul>
         {threadId && (
           <ThreadDeliveryStatus

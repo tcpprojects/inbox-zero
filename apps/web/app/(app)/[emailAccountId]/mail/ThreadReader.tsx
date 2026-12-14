@@ -19,7 +19,9 @@ import type {
   MailLayoutMode,
 } from "@/app/(app)/[emailAccountId]/mail/types";
 import { EmailThread } from "@/components/email-list/EmailThread";
+import { StickyReplyFooter } from "@/components/email-list/StickyReplyFooter";
 import type { ThreadMessage } from "@/components/email-list/types";
+import { GmailLabel } from "@/utils/gmail/label";
 import { getEmailMessageCellLabels } from "@/components/EmailMessageCellLabels";
 import { LoadingContent } from "@/components/LoadingContent";
 import { getSWRFetchErrorMessage } from "@/providers/swr-error";
@@ -75,6 +77,8 @@ export type ThreadReaderProps = {
   onBackToInbox: () => void;
   onArchive: () => void;
   onMoveToInbox?: () => void;
+  onDelete?: () => void;
+  onToggleStar?: () => void;
   isUnread: boolean;
   onMarkRead: () => void;
   onMarkUnread: () => void;
@@ -114,6 +118,8 @@ export function ThreadReader({
   onBackToInbox,
   onArchive,
   onMoveToInbox,
+  onDelete,
+  onToggleStar,
   isUnread,
   onMarkRead,
   onMarkUnread,
@@ -131,6 +137,11 @@ export function ThreadReader({
     senderEmail: string;
     senderName: string;
   } | null>(null);
+  const [composeRequest, setComposeRequest] = useState<{
+    mode: "reply" | "forward";
+    nonce: number;
+  }>();
+  const [hasOpenInlineComposer, setHasOpenInlineComposer] = useState(false);
   const [readerRef, readerWidth] = useElementWidth();
   const { emailAccountId } = useAccount();
   const hiddenDraftMessageIds = useHiddenDraftMessageIds(emailAccountId);
@@ -188,10 +199,21 @@ export function ThreadReader({
       userLabels,
     }) ?? [];
 
+  const isInInbox = Boolean(
+    (thread?.messages.length ? thread.messages : messages).some((message) =>
+      message.labelIds?.includes(GmailLabel.INBOX),
+    ),
+  );
+  const canReplyFooter =
+    messages.length > 0 &&
+    !hasOpenInlineComposer &&
+    messages.some((message) => !message.labelIds?.includes(GmailLabel.DRAFT));
+
   const renderToolbar = (
     messageExpansion?: ComponentProps<typeof ReaderToolbar>["messageExpansion"],
   ) => (
     <ReaderToolbar
+      isInInbox={isInInbox}
       isStarred={isThreadStarred(
         thread?.messages.length ? thread.messages : messages,
       )}
@@ -202,6 +224,8 @@ export function ThreadReader({
       menu={menu}
       showChat={showChat}
       onArchive={onArchive}
+      onDelete={onDelete}
+      onToggleStar={onToggleStar}
       onMoveToInbox={onMoveToInbox}
       onMarkRead={onMarkRead}
       onMarkUnread={onMarkUnread}
@@ -221,6 +245,24 @@ export function ThreadReader({
     <MailReaderSurface
       containerRef={readerRef}
       detailSelectionSettled={detailSelectionSettled}
+      footer={
+        canReplyFooter ? (
+          <StickyReplyFooter
+            onForward={() =>
+              setComposeRequest((current) => ({
+                mode: "forward",
+                nonce: (current?.nonce ?? 0) + 1,
+              }))
+            }
+            onReply={() =>
+              setComposeRequest((current) => ({
+                mode: "reply",
+                nonce: (current?.nonce ?? 0) + 1,
+              }))
+            }
+          />
+        ) : null
+      }
       layout={layout}
       localAvailability={localAvailability}
       renderLoadMoreButton={({ disabled, loading, onClick }) => (
@@ -260,6 +302,8 @@ export function ThreadReader({
           enableMessageNavigation={enableMessageNavigation}
           autoOpenReplyForMessageId={autoOpenReplyForMessageId}
           autoOpenForwardForMessageId={autoOpenForwardForMessageId}
+          composeRequest={composeRequest}
+          onComposerOpenChange={setHasOpenInlineComposer}
           key={threadId}
           messages={messages}
           missingBodyIds={localAvailability?.missingBodyIds}

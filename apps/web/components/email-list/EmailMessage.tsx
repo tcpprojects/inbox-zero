@@ -3,12 +3,12 @@ import { CalendarInvitation } from "@/components/email-list/CalendarInvitation";
 import { isCalendarInvitationMessage } from "@/utils/calendar/invitations/detection";
 import { useCallback, useMemo, useState, useRef, useEffect } from "react";
 import {
+  ChevronDownIcon,
   ForwardIcon,
   MoonIcon,
   ReplyAllIcon,
   ReplyIcon,
   SunIcon,
-  ChevronsUpDownIcon,
   ChevronsDownUpIcon,
   UserSearchIcon,
 } from "lucide-react";
@@ -18,13 +18,13 @@ import {
   extractEmailAddress,
   extractNameFromEmail,
   formatRecipientNames,
-  getInitials,
   isSameEmailAddress,
   splitRecipientList,
 } from "@/utils/email";
 import { formatShortDate } from "@/utils/date";
 import { ComposeEmailFormLazy } from "@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SenderAvatar } from "@/app/(app)/[emailAccountId]/mail/SenderAvatar";
+import { useUnsubscribeSender } from "@/app/(app)/[emailAccountId]/mail/use-unsubscribe-sender";
 import { Button } from "@/components/ui/button";
 import type { ParsedMessage } from "@/utils/types";
 import { forwardEmailHtml, forwardEmailSubject } from "@/utils/gmail/forward";
@@ -43,7 +43,6 @@ import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { formatReplySubject } from "@/utils/email/subject";
 import { buildReplyAllRecipients, formatCcList } from "@/utils/email/reply-all";
 import { isTypingTarget } from "@/lib/shortcuts/registry";
-import { useContactPhoto } from "@/hooks/useContactPhoto";
 import { toastError } from "@/components/Toast";
 import { LoadingMiniSpinner } from "@/components/Loading";
 import { useOptionalMailClient } from "@inboxzero/mail-react/MailEngineProvider";
@@ -78,6 +77,9 @@ export function EmailMessage({
   onStartCompose,
   draftMessages,
   expanded,
+  isFirstInThread = true,
+  isLastInThread = true,
+  onComposerOpenChange,
   onToggle,
   onExpand,
   onSendSuccess,
@@ -108,6 +110,9 @@ export function EmailMessage({
   hideComposer?: boolean;
   onStartCompose?: () => void;
   expanded: boolean;
+  isFirstInThread?: boolean;
+  isLastInThread?: boolean;
+  onComposerOpenChange?: (messageId: string, open: boolean) => void;
   /** Absent when the thread has a single message, which never collapses. */
   onToggle?: () => void;
   /**
@@ -210,6 +215,10 @@ export function EmailMessage({
     (draft) => draft.message.id === message.id,
   );
   const hasOpenComposer = Boolean(composeMode) || visibleDrafts.length > 0;
+  useEffect(() => {
+    onComposerOpenChange?.(message.id, hasOpenComposer);
+    return () => onComposerOpenChange?.(message.id, false);
+  }, [hasOpenComposer, message.id, onComposerOpenChange]);
 
   const [showDetails, setShowDetails] = useState(false);
   const composeSessionRef = useRef(0);
@@ -328,6 +337,15 @@ export function EmailMessage({
     [expanded, onReply, onToggle, showReplyButton],
   );
 
+  const cardRadius =
+    isFirstInThread && isLastInThread
+      ? "rounded-2xl"
+      : isFirstInThread
+        ? "rounded-t-2xl rounded-b-[4px]"
+        : isLastInThread
+          ? "rounded-t-[4px] rounded-b-2xl"
+          : "rounded-[4px]";
+
   return (
     <li
       ref={messageRef}
@@ -362,46 +380,39 @@ export function EmailMessage({
         // Padding stays the same in both states so expanding doesn't shift
         // the header. The thread draws a sliding selection bar when it tracks
         // selection; otherwise the focused card draws its own.
-        "group/message relative min-w-0 rounded bg-card px-3 py-2.5 outline-none transition-colors sm:px-4",
+        "group/message relative min-w-0 bg-card px-3.5 py-3.5 outline-none transition-colors sm:px-5 sm:py-4",
+        cardRadius,
         selected === undefined &&
-          "before:absolute before:inset-y-0 before:left-0 before:w-1 before:rounded-l before:bg-primary before:opacity-0 focus-within:before:opacity-100",
+          "before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-r before:bg-primary before:opacity-0 focus-within:before:opacity-100",
         concealed && "invisible absolute inset-x-0",
-        !expanded && "hover:bg-muted/40",
+        !expanded && "hover:bg-muted/60 dark:hover:bg-[#191A1D]",
       )}
     >
-      <div
-        className={cn(
-          expanded &&
-            "sticky top-[var(--mail-reader-toolbar-height,0px)] z-[9] -mx-3 -mt-2.5 rounded-t border-b border-border bg-card px-3 py-2.5 sm:-mx-4 sm:px-4",
-        )}
-      >
-        <MessageHeader
-          expanded={expanded}
-          message={message}
-          menu={menu}
-          onForward={onForward}
-          onOpenSenderContext={onOpenSenderContext}
-          onReply={onReply}
-          onReplyAll={onReplyAll}
-          onToggle={onToggle}
-          onToggleKeyDown={onMessageKeyDown}
-          showDetails={showDetails}
-          showReplyButton={showReplyButton}
-          toggleDetails={toggleDetails}
-          hasDraft={hasDraft || visibleDrafts.length > 0}
-          sentMessageOpen={sentMessageOpen}
-          forceLightMode={forceLightMode}
-          onToggleLightMode={
-            resolvedTheme === "dark" && expanded && Boolean(message.textHtml)
-              ? () => setForceLightMode((prev) => !prev)
-              : undefined
-          }
-        />
-      </div>
+      <MessageHeader
+        expanded={expanded}
+        message={message}
+        menu={menu}
+        onForward={onForward}
+        onOpenSenderContext={onOpenSenderContext}
+        onReply={onReply}
+        onReplyAll={onReplyAll}
+        onToggle={onToggle}
+        onToggleKeyDown={onMessageKeyDown}
+        showDetails={showDetails}
+        showReplyButton={showReplyButton}
+        toggleDetails={toggleDetails}
+        hasDraft={hasDraft || visibleDrafts.length > 0}
+        sentMessageOpen={sentMessageOpen}
+        forceLightMode={forceLightMode}
+        onToggleLightMode={
+          resolvedTheme === "dark" && expanded && Boolean(message.textHtml)
+            ? () => setForceLightMode((prev) => !prev)
+            : undefined
+        }
+      />
 
       {expanded && (
-        // Aligns the body with the sender's name rather than the avatar.
-        <div className="min-w-0 pt-3 sm:pl-9">
+        <div className="min-w-0 pt-3.5">
           {isCalendarInvitationMessage(message) && (
             <CalendarInvitation key={message.id} messageId={message.id} />
           )}
@@ -564,13 +575,14 @@ function MessageHeader({
   const isSent = message.labelIds?.includes(GmailLabel.SENT) ?? false;
   const senderEmail = extractEmailAddress(message.headers.from);
   const senderName = isSent
-    ? t`Me`
+    ? emailAccount?.name || t`Me`
     : extractNameFromEmail(message.headers.from) || senderEmail;
-  const contactPhoto = useContactPhoto({
-    email: expanded && !isSent ? senderEmail : null,
-    emailAccountId,
-  });
-  const senderImage = isSent ? emailAccount?.image : contactPhoto;
+  const {
+    canUnsubscribe,
+    isUnsubscribeDisabled,
+    onUnsubscribe,
+    PremiumModal,
+  } = useUnsubscribeSender(expanded && !isSent ? message : null);
   const recipients = formatRecipientNames(
     [
       ...splitRecipientList(message.headers.to ?? ""),
@@ -610,89 +622,145 @@ function MessageHeader({
   };
 
   const avatar = (
-    <Avatar aria-hidden className="size-7 shrink-0">
-      <AvatarImage alt="" src={senderImage || undefined} />
-      <AvatarFallback
-        className={cn(
-          "font-semibold text-[10px] tracking-wide",
-          isSent
-            ? "bg-primary/10 text-primary"
-            : "bg-muted text-muted-foreground",
-        )}
-      >
-        {getInitials(senderName)}
-      </AvatarFallback>
-    </Avatar>
-  );
-  // Fixed widths on the collapsed rows keep the snippet column aligned down
-  // the thread.
-  const senderNameClassName = cn(
-    "truncate text-sm",
-    expanded
-      ? "min-w-0 font-medium text-foreground"
-      : "w-24 shrink-0 font-medium text-secondary-foreground sm:w-28",
+    <SenderAvatar
+      email={isSent ? null : senderEmail}
+      emailAccountId={emailAccountId}
+      image={isSent ? emailAccount?.image : undefined}
+      name={senderName}
+      size="sm"
+    />
   );
 
-  return (
-    <div
-      {...toggleProps}
-      className={cn(
-        "flex min-w-0 gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        expanded && showDetails ? "items-start" : "items-center",
-        onToggle && "cursor-pointer",
-      )}
-    >
-      {expanded ? (
-        <>
-          {showDetails ? (
-            // Not one big toggle like the summary, so addresses stay
-            // selectable and a click inside doesn't collapse the message.
-            // biome-ignore lint/a11y/useKeyWithClickEvents: the button inside toggles from the keyboard
-            <div
-              className="flex min-w-0 flex-1 cursor-auto items-start gap-2"
-              onClick={(event) => event.stopPropagation()}
+  const formattedDate = formatShortDate(new Date(message.headers.date), {
+    locale: i18n.locale,
+  });
+
+  if (!expanded) {
+    return (
+      <div
+        {...toggleProps}
+        className={cn(
+          "flex min-w-0 items-start gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          onToggle && "cursor-pointer",
+        )}
+      >
+        <div className="mt-0.5 shrink-0">{avatar}</div>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex items-baseline gap-2">
+            <span className="min-w-0 truncate font-medium text-[15px] text-foreground leading-snug">
+              {senderName}
+            </span>
+            <time
+              className="shrink-0 whitespace-nowrap text-muted-foreground text-xs"
+              dateTime={message.headers.date}
             >
-              {avatar}
-              <EmailDetails message={message}>
-                <Button
-                  aria-expanded
-                  aria-label="Hide details"
-                  onClick={toggleDetails}
-                  size="iconXs"
-                  variant="ghostMuted"
+              {formattedDate}
+            </time>
+            {hasDraft && (
+              <span className="shrink-0 text-primary text-xs">Draft</span>
+            )}
+          </div>
+          <p className="line-clamp-2 text-[13.5px] text-muted-foreground leading-snug">
+            {decodeSnippet(message.snippet)}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div
+        {...toggleProps}
+        className={cn(
+          "flex min-w-0 gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          showDetails ? "items-start" : "items-center",
+          onToggle && "cursor-pointer",
+        )}
+      >
+        {showDetails ? (
+          // Not one big toggle like the summary, so addresses stay
+          // selectable and a click inside doesn't collapse the message.
+          // biome-ignore lint/a11y/useKeyWithClickEvents: the button inside toggles from the keyboard
+          <div
+            className="flex min-w-0 flex-1 cursor-auto items-start gap-3"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {avatar}
+            <EmailDetails message={message}>
+              <Button
+                aria-expanded
+                aria-label="Hide details"
+                onClick={toggleDetails}
+                size="iconXs"
+                variant="ghostMuted"
+              >
+                <ChevronsDownUpIcon className="size-3.5" />
+              </Button>
+            </EmailDetails>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {avatar}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex items-baseline gap-2">
+                <span className="min-w-0 truncate font-medium text-[15px] text-foreground leading-snug">
+                  {senderName}
+                </span>
+                <time
+                  className="shrink-0 whitespace-nowrap text-muted-foreground text-xs"
+                  dateTime={message.headers.date}
                 >
-                  <ChevronsDownUpIcon className="size-3.5" />
-                </Button>
-              </EmailDetails>
+                  {formattedDate}
+                </time>
+                {isSent &&
+                  !message.labelIds?.includes(GmailLabel.DRAFT) &&
+                  sentMessageOpen && (
+                    <SentMessageOpenStatus open={sentMessageOpen} />
+                  )}
+                {hasDraft && message.labelIds?.includes(GmailLabel.DRAFT) && (
+                  <span className="shrink-0 text-primary text-xs">Draft</span>
+                )}
+              </div>
+              <button
+                aria-expanded={false}
+                aria-label="Show details"
+                className="group/details inline-flex w-fit max-w-full items-center gap-0.5 rounded text-left text-muted-foreground text-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={toggleDetails}
+                type="button"
+              >
+                <span className="truncate">
+                  {recipients ? (
+                    <Trans>to {recipients}</Trans>
+                  ) : (
+                    <Trans>Details</Trans>
+                  )}
+                </span>
+                <ChevronDownIcon className="size-3.5 shrink-0" />
+              </button>
             </div>
-          ) : (
+          </div>
+        )}
+
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {canUnsubscribe && (
             <button
-              aria-expanded={false}
-              aria-label="Show details"
-              className="group/details flex min-w-0 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={toggleDetails}
+              className="rounded-full px-2.5 py-1 font-medium text-primary text-xs transition-colors hover:bg-primary/10 disabled:opacity-50 dark:text-[#8ab4f8]"
+              disabled={isUnsubscribeDisabled}
+              onClick={(event) => {
+                event.stopPropagation();
+                onUnsubscribe();
+              }}
               type="button"
             >
-              {avatar}
-              <span className={senderNameClassName}>{senderName}</span>
-              {recipients && (
-                <span className="hidden min-w-0 shrink-[999] truncate text-muted-foreground text-sm sm:block">
-                  <Trans>
-                    to{" "}
-                    <span className="font-medium text-foreground">
-                      {recipients}
-                    </span>
-                  </Trans>
-                </span>
-              )}
-              <ChevronsUpDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-opacity group-hover/message:opacity-100 group-focus-visible/details:opacity-100 sm:opacity-0" />
+              <Trans>Unsubscribe</Trans>
             </button>
           )}
           {canResearchSender && (
             <Tooltip content="View public profile">
               <Button
                 aria-label={`View public profile for ${senderName}`}
-                className="transition-opacity focus-visible:opacity-100 group-hover/message:opacity-100 sm:opacity-0"
+                className="hidden transition-opacity focus-visible:opacity-100 group-hover/message:opacity-100 sm:inline-flex sm:opacity-0"
                 onClick={(event) => {
                   event.stopPropagation();
                   onOpenSenderContext?.(message);
@@ -704,108 +772,75 @@ function MessageHeader({
               </Button>
             </Tooltip>
           )}
-        </>
-      ) : (
-        <>
-          {avatar}
-          <span className={senderNameClassName}>{senderName}</span>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
-            {decodeSnippet(message.snippet)}
-          </span>
-        </>
-      )}
-
-      {hasDraft &&
-        (!expanded || message.labelIds?.includes(GmailLabel.DRAFT)) && (
-          <span className="shrink-0 text-primary text-xs">Draft</span>
-        )}
-
-      <div className="ml-auto flex shrink-0 items-center gap-2">
-        {(showReplyButton || menu || onToggleLightMode) && (
-          <span
-            className={cn(
-              "flex shrink-0 items-center transition-opacity focus-within:opacity-100 group-hover/message:opacity-100 has-[[data-state=open]]:opacity-100",
-              !forceLightMode && "sm:opacity-0",
-            )}
-          >
-            {onToggleLightMode && (
-              <Tooltip
-                content={
+          {onToggleLightMode && (
+            <Tooltip
+              content={
+                forceLightMode ? "View in dark mode" : "View in light mode"
+              }
+            >
+              <Button
+                aria-label={
                   forceLightMode ? "View in dark mode" : "View in light mode"
                 }
+                className={forceLightMode ? "text-foreground" : undefined}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleLightMode();
+                }}
+                size="iconXs"
+                variant="ghostMuted"
               >
-                <Button
-                  aria-label={
-                    forceLightMode ? "View in dark mode" : "View in light mode"
-                  }
-                  className={forceLightMode ? "text-foreground" : undefined}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onToggleLightMode();
-                  }}
-                  size="iconXs"
-                  variant="ghostMuted"
-                >
-                  {forceLightMode ? (
-                    <MoonIcon className="size-3.5" />
-                  ) : (
-                    <SunIcon className="size-3.5" />
-                  )}
-                </Button>
-              </Tooltip>
-            )}
-            {showReplyButton && (
-              <>
-                <Tooltip shortcuts={["reply"]}>
-                  <Button
-                    onClick={compose(onReply)}
-                    size="iconXs"
-                    variant="ghostMuted"
-                  >
-                    <ReplyIcon className="size-3.5" />
-                    <span className="sr-only">Reply</span>
-                  </Button>
-                </Tooltip>
-                {canReplyAll && (
-                  <Tooltip content="Reply all">
-                    <Button
-                      onClick={compose(onReplyAll)}
-                      size="iconXs"
-                      variant="ghostMuted"
-                    >
-                      <ReplyAllIcon className="size-3.5" />
-                      <span className="sr-only">Reply all</span>
-                    </Button>
-                  </Tooltip>
+                {forceLightMode ? (
+                  <MoonIcon className="size-3.5" />
+                ) : (
+                  <SunIcon className="size-3.5" />
                 )}
-                <Tooltip shortcuts={["forward"]}>
-                  <Button
-                    onClick={compose(onForward)}
-                    size="iconXs"
-                    variant="ghostMuted"
-                  >
-                    <ForwardIcon className="size-3.5" />
-                    <span className="sr-only">Forward</span>
-                  </Button>
-                </Tooltip>
-              </>
-            )}
-            {menu}
-          </span>
-        )}
-        {isSent &&
-          !message.labelIds?.includes(GmailLabel.DRAFT) &&
-          sentMessageOpen && <SentMessageOpenStatus open={sentMessageOpen} />}
-        <time
-          className="shrink-0 whitespace-nowrap text-muted-foreground text-xs"
-          dateTime={message.headers.date}
-        >
-          {formatShortDate(new Date(message.headers.date), {
-            locale: i18n.locale,
-          })}
-        </time>
+              </Button>
+            </Tooltip>
+          )}
+          {showReplyButton && !canUnsubscribe && (
+            <Tooltip shortcuts={["reply"]}>
+              <Button
+                onClick={compose(onReply)}
+                size="iconXs"
+                variant="ghostMuted"
+              >
+                <ReplyIcon className="size-4 sm:size-3.5" />
+                <span className="sr-only">Reply</span>
+              </Button>
+            </Tooltip>
+          )}
+          {showReplyButton && canReplyAll && (
+            <Tooltip content="Reply all">
+              <Button
+                className="hidden sm:inline-flex"
+                onClick={compose(onReplyAll)}
+                size="iconXs"
+                variant="ghostMuted"
+              >
+                <ReplyAllIcon className="size-3.5" />
+                <span className="sr-only">Reply all</span>
+              </Button>
+            </Tooltip>
+          )}
+          {showReplyButton && (
+            <Tooltip shortcuts={["forward"]}>
+              <Button
+                className="hidden transition-opacity focus-visible:opacity-100 group-hover/message:opacity-100 sm:inline-flex sm:opacity-0"
+                onClick={compose(onForward)}
+                size="iconXs"
+                variant="ghostMuted"
+              >
+                <ForwardIcon className="size-3.5" />
+                <span className="sr-only">Forward</span>
+              </Button>
+            </Tooltip>
+          )}
+          {menu}
+        </div>
       </div>
-    </div>
+      <PremiumModal />
+    </>
   );
 }
 

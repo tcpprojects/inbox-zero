@@ -6,7 +6,7 @@ import {
   CodeIcon,
   CopyIcon,
   DownloadIcon,
-  MoreHorizontalIcon,
+  MoreVerticalIcon,
   PrinterIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -96,7 +96,7 @@ export function MessageActionsMenu({
             variant="ghostMuted"
             onClick={(event) => event.stopPropagation()}
           >
-            <MoreHorizontalIcon className="size-3.5" />
+            <MoreVerticalIcon className="size-4 sm:size-3.5" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent

@@ -48,7 +48,10 @@ export const MailReaderPane = memo(function MailReaderPane({
   isMenuOpen,
   onMenuOpenChange,
   ...readerProps
-}: Omit<ThreadReaderProps, "onBackToInbox" | "menu" | "renderMessageMenu"> & {
+}: Omit<
+  ThreadReaderProps,
+  "onBackToInbox" | "onDelete" | "onToggleStar" | "menu" | "renderMessageMenu"
+> & {
   /** Undefined while the account owning the open thread is still loading. */
   readerEmailAccount: ReaderEmailAccount;
   /** The open thread, or null for the empty reader. */
@@ -133,6 +136,8 @@ export const MailReaderPane = memo(function MailReaderPane({
             {...readerProps}
             showChat={showFixWithChat}
             onBackToInbox={onClose}
+            onDelete={onDelete}
+            onToggleStar={onToggleStar}
             renderMessageMenu={renderMessageMenu}
             menu={
               <ThreadActionsMenu

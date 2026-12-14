@@ -11,7 +11,7 @@ import {
   LanguagesIcon,
   MailXIcon,
   MessageSquareIcon,
-  MoreHorizontalIcon,
+  MoreVerticalIcon,
   PrinterIcon,
   CopyIcon,
   ShieldAlertIcon,
@@ -88,13 +88,12 @@ export function ThreadActionsMenu({
   const senderFrom = receivedMessage?.headers.from ?? "";
   const senderEmail = extractEmailAddress(senderFrom);
   const {
-    canUnsubscribe,
     canManageAutoArchive,
-    isUnsubscribeDisabled,
-    unsubscribeLabel,
     isAutoArchived,
     isAutoArchiveStatusLoading,
     isUpdatingAutoArchive,
+    isUnsubscribeDisabled,
+    unsubscribeLabel,
     onToggleAutoArchive,
     onUnsubscribe,
     PremiumModal,
@@ -111,24 +110,15 @@ export function ThreadActionsMenu({
 
   return (
     <>
-      {canUnsubscribe ? (
-        <Tooltip shortcuts={["unsubscribe"]}>
-          <Button
-            disabled={isUnsubscribeDisabled}
-            onClick={onUnsubscribe}
-            size="xs-2"
-            variant="outline"
-          >
-            <MailXIcon className="mr-1.5 size-3.5" />
-            <Trans>Unsubscribe</Trans>
-          </Button>
-        </Tooltip>
-      ) : null}
-
       <DropdownMenu onOpenChange={onOpenChange} open={open}>
         <DropdownMenuTrigger asChild>
-          <Button aria-label={t`More actions`} size="iconXs" variant="ghost">
-            <MoreHorizontalIcon className="size-3.5" />
+          <Button
+            aria-label={t`More actions`}
+            className="size-9 rounded-full sm:size-7 sm:rounded-md"
+            size="icon"
+            variant="ghost"
+          >
+            <MoreVerticalIcon className="size-[18px] sm:size-4" />
           </Button>
         </DropdownMenuTrigger>
 
