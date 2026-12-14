@@ -277,12 +277,12 @@ export function buildMailHtmlDocument({
       ? `
       :root {
         color-scheme: dark;
-        background-color: #2d2f34;
-        color: #e9eaec;
+        background-color: #121314;
+        color: #e6e7e9;
       }
       body {
-        background-color: #2d2f34;
-        color: #e9eaec;
+        background-color: #121314;
+        color: #e6e7e9;
         font-family: ${SANS_FONT_STACK};
         overflow-wrap: anywhere;
       }
@@ -316,9 +316,9 @@ export function buildMailHtmlDocument({
 
       .dark {
         color-scheme: dark;
-        --foreground: 220 8% 92%;
-        --muted-foreground: 220 5% 62%;
-        --background: 220 7% 19%;
+        --foreground: 220 6% 91%;
+        --muted-foreground: 220 5% 60%;
+        --background: 220 6% 7.5%;
       }
 
       table { max-width: 100% !important; overflow-x: auto; }

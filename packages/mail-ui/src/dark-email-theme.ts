@@ -7,22 +7,22 @@
  *    sender intended (even when the user overrode their OS theme in the app).
  * 2. Otherwise, remap light backgrounds, dark text, and light borders in both
  *    `<style>` blocks and inline styles / legacy HTML attributes (`bgcolor`,
- *    `<font color>`) onto Inbox Zero's charcoal palette (`#2d2f34` card,
- *    `#e9eaec` foreground) using HSL + WCAG relative luminance, while keeping
+ *    `<font color>`) onto Inbox Zero's deep dark palette (`#121314` card,
+ *    `#e6e7e9` foreground) using HSL + WCAG relative luminance, while keeping
  *    saturated brand buttons/accents, already-dark sections, and images intact.
  */
 
 type Rgba = { r: number; g: number; b: number; a: number };
 type SurfaceKind = "remapped-dark" | "preserved";
 
-const DARK_CARD_HEX = "#2d2f34";
-const DARK_ELEVATED_HEX = "#35383f";
-const DARK_NEUTRAL_MID_HEX = "#43464c";
-const DARK_TEXT_PRIMARY_HEX = "#e9eaec";
-const DARK_TEXT_SECONDARY_HEX = "#b4b8c0";
-const DARK_TEXT_TERTIARY_HEX = "#c8cbd2";
-const DARK_BORDER_HEX = "#43464c";
-const DARK_BORDER_SUBTLE_HEX = "#4a4d55";
+const DARK_CARD_HEX = "#121314";
+const DARK_ELEVATED_HEX = "#1e1f22";
+const DARK_NEUTRAL_MID_HEX = "#2e3034";
+const DARK_TEXT_PRIMARY_HEX = "#e6e7e9";
+const DARK_TEXT_SECONDARY_HEX = "#b0b3ba";
+const DARK_TEXT_TERTIARY_HEX = "#c4c7ce";
+const DARK_BORDER_HEX = "#2e3034";
+const DARK_BORDER_SUBTLE_HEX = "#383a40";
 
 const NAMED_COLORS: Record<string, string> = {
   aliceblue: "#f0f8ff",
@@ -534,7 +534,7 @@ function remapTextColor(rgba: Rgba): string {
   }
 
   // Colored dark text (links, accents): preserve hue and lift lightness until
-  // WCAG relative luminance clears comfortable AA contrast on #2d2f34.
+  // WCAG relative luminance clears comfortable AA contrast on #121314.
   const targetS = Math.min(s, 85);
   let low = Math.max(l, 52);
   let high = 88;

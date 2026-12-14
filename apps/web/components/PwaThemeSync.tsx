@@ -6,7 +6,7 @@ import { useTheme } from "next-themes";
 const FALLBACK_THEME_COLORS = {
   light: "#ffffff",
   mailLight: "#fdfdfd",
-  dark: "#26282c",
+  dark: "#1b1c1e",
 } as const;
 
 function rgbToHex(cssColor: string): string | null {

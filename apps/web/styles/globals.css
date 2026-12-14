@@ -58,40 +58,41 @@
   }
 
   .dark {
-    /* Charcoal rather than near-black, matching the Mail screen */
-    --background: 220 7% 16%; /* #26282C */
-    --foreground: 220 8% 92%; /* #E9EAEC */
-    --card: 220 7% 19%; /* #2D2F34 */
-    --card-foreground: 220 8% 92%;
-    --popover: 220 7% 19%; /* #2D2F34 */
-    --popover-foreground: 220 8% 92%;
+    /* Deeper neutral Material 3 dark hierarchy: charcoal canvas (#1B1C1E)
+       with inset near-black cards (#121314) and elevated controls (#282A2C) */
+    --background: 220 4% 11%; /* #1B1C1E */
+    --foreground: 220 6% 91%; /* #E6E7E9 */
+    --card: 220 6% 7.5%; /* #121314 */
+    --card-foreground: 220 6% 91%;
+    --popover: 220 5% 15%; /* #242629 */
+    --popover-foreground: 220 6% 91%;
     --primary: 0 0% 98%;
     --primary-foreground: 240 5.9% 10%;
-    --secondary: 220 7% 24%; /* #393C41 */
-    --secondary-foreground: 220 8% 85%; /* #D6D8DC */
-    --muted: 220 7% 21%; /* #323439 */
-    --muted-foreground: 220 5% 62%; /* #999CA3 */
-    --accent: 220 7% 24%; /* #393C41 */
-    --accent-foreground: 220 8% 95%; /* #F1F2F3 */
+    --secondary: 220 5% 17%; /* #292B2E */
+    --secondary-foreground: 220 6% 85%; /* #D6D8DC */
+    --muted: 220 5% 15%; /* #242629 */
+    --muted-foreground: 220 5% 60%; /* #94979E */
+    --accent: 220 5% 19%; /* #2E3033 */
+    --accent-foreground: 220 6% 95%; /* #F1F2F3 */
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 85.7% 97.3%;
-    --border: 220 6% 22%; /* #35373B */
-    --input: 220 6% 22%;
-    --border-strong: 220 6% 28%; /* #43464C */
+    --border: 220 5% 18%; /* #2B2D30 */
+    --input: 220 5% 18%;
+    --border-strong: 220 5% 24%; /* #3A3C40 */
     --ring: 240 4.9% 83.9%;
     --chart-1: oklch(0.7 0.2 250);
     --chart-2: oklch(0.6 0.22 250);
     --chart-3: oklch(0.5 0.24 250);
     --chart-4: oklch(0.4 0.22 250);
     --chart-5: oklch(0.3 0.18 250);
-    --sidebar-background: 220 7% 14%; /* #212326 */
+    --sidebar-background: 220 5% 10%; /* #18191B */
     --sidebar-foreground: 220 6% 80%; /* #C9CBCF */
     --sidebar-muted-foreground: var(--muted-foreground);
     --sidebar-primary: 224.3 76.3% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 7% 21%; /* #323439 */
-    --sidebar-accent-foreground: 220 8% 95%;
-    --sidebar-border: 220 6% 20%; /* #303236 */
+    --sidebar-accent: 220 5% 16%; /* #27282B */
+    --sidebar-accent-foreground: 220 6% 95%;
+    --sidebar-border: 220 5% 16%; /* #27282B */
     --sidebar-ring: 240 4.9% 83.9%;
   }
 }
