@@ -148,7 +148,7 @@ export function MailThreadRow({
     <div
       aria-selected={isSelected}
       className={cx(
-        "group relative flex cursor-pointer outline-none transition-colors",
+        "group relative flex cursor-pointer outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/40",
         cardRadius,
         isWide
           ? cx(
@@ -156,10 +156,7 @@ export function MailThreadRow({
               expandedPreview ? "items-start" : "items-center",
             )
           : "items-start gap-3 px-3.5 py-3",
-        rowBackground({ isSelected, isFocused }),
-        isFocused &&
-          isWide &&
-          "before:absolute before:inset-y-2 before:left-1 before:w-0.5 before:rounded-full before:bg-primary before:content-['']",
+        rowBackground({ isSelected }),
       )}
       onClick={(event) => {
         if (!selectionEnabled) onOpen(index);
@@ -322,14 +319,7 @@ function segmentedCardRadius({
   return "rounded-[4px]";
 }
 
-function rowBackground({
-  isSelected,
-  isFocused,
-}: {
-  isSelected: boolean;
-  isFocused: boolean;
-}) {
+function rowBackground({ isSelected }: { isSelected: boolean }) {
   if (isSelected) return "bg-primary/15 dark:bg-primary/20";
-  if (isFocused) return "bg-card ring-1 ring-inset ring-primary/35 dark:bg-[#18191D]";
   return "bg-card hover:bg-muted/70 dark:hover:bg-[#191A1D]";
 }

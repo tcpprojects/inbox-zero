@@ -256,7 +256,7 @@ export function SenderAvatar({
         <img
           alt=""
           className={cn(
-            "absolute inset-0 size-full rounded-full bg-white object-cover ring-1 ring-inset ring-black/10 transition-opacity duration-150 dark:ring-white/10",
+            "absolute inset-0 size-full rounded-full bg-white object-cover ring-1 ring-inset ring-black/15 transition-opacity duration-150 dark:ring-white/10",
             brandStatus === "ok" ? "opacity-100" : "opacity-0",
           )}
           decoding="async"
