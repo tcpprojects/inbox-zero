@@ -22,6 +22,7 @@ import { McpSection } from "@/app/(app)/[emailAccountId]/settings/McpSection";
 import { EmailOtpSection } from "@/app/(app)/settings/EmailOtpSection";
 import { AppearanceSection } from "@/app/(app)/settings/AppearanceSection";
 import { LanguageSection } from "@/app/(app)/settings/LanguageSection";
+import { MailSwipeSettingsSection } from "@/app/(app)/settings/MailSwipeSettingsSection";
 import { TeamSection } from "@/app/(app)/settings/TeamSection";
 import { BillingSection } from "@/app/(app)/[emailAccountId]/settings/BillingSection";
 import { CleanupDraftsSection } from "@/app/(app)/[emailAccountId]/settings/CleanupDraftsSection";
@@ -183,6 +184,9 @@ export function SettingsContent() {
           <AppearanceSection />
           <ItemSeparator />
           <LanguageSection />
+          <ItemSeparator />
+          <MailSwipeSettingsSection />
+          <ItemSeparator />
           <Item size="sm">
             <ItemContent>
               <ItemTitle>

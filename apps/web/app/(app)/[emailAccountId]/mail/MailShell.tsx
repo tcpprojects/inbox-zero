@@ -46,6 +46,7 @@ import type { MailboxItem } from "@/app/(app)/[emailAccountId]/mail/MailboxItemC
 import { ListSenderCommands } from "@/app/(app)/[emailAccountId]/mail/ListSenderCommands";
 import { extractEmailAddress, isSameEmailAddress } from "@/utils/email";
 import { LabelPickerDialog } from "@/app/(app)/[emailAccountId]/mail/LabelPickerDialog";
+import { SnoozePickerDialog } from "@/app/(app)/[emailAccountId]/mail/SnoozePickerDialog";
 import { SplitPickerDialog } from "@/app/(app)/[emailAccountId]/mail/SplitPickerDialog";
 import {
   canAddSendersToSplit,
@@ -134,6 +135,8 @@ import { useDisplayedEmail } from "@/hooks/useDisplayedEmail";
 import { useLabels } from "@/hooks/useLabels";
 import { useFolders } from "@/hooks/useFolders";
 import { useMailSettings } from "@/hooks/useMailSettings";
+import { useMailSwipeSettings } from "@/hooks/useMailSwipeSettings";
+import type { MailSwipeAction } from "@/utils/mail-swipe/swipe-actions";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useThread } from "@/hooks/useThread";
 import { cn } from "@/utils";
@@ -240,6 +243,10 @@ export function MailShell() {
   const [splitPickerThreads, setSplitPickerThreads] = useState<
     SenderThread[] | null
   >(null);
+  const [snoozePickerThreadKeys, setSnoozePickerThreadKeys] = useState<
+    string[] | null
+  >(null);
+  const { settings: swipeSettings } = useMailSwipeSettings();
   const [replyToMessageId, setReplyToMessageId] = useState<string>();
   const [forwardToMessageId, setForwardToMessageId] = useState<string>();
   const pendingComposeRequest = useRef<{
@@ -1329,6 +1336,90 @@ export function MailShell() {
     const nextStarred = !isThreadStarred(thread.messages);
     void setStarredState([key], nextStarred);
   });
+  const handleSwipeAction = useStableCallback(
+    (index: number, action: MailSwipeAction) => {
+      if (action === "none") return;
+      const thread = threads[index];
+      if (!thread) return;
+      const rowKey = getListThreadKey(thread);
+      const bundleRow = rowBundles?.get(rowKey);
+      const targetThreads =
+        bundleRow?.kind === "collapsed" ? bundleRow.bundle.threads : [thread];
+      const keys = targetThreads.map(getListThreadKey);
+      if (!keys.length) return;
+
+      const advanceIfOpen = () => {
+        if (openThreadKey && keys.includes(openThreadKey)) {
+          removedOpenThreadKeyRef.current = openThreadKey;
+          advanceReaderPast(openThreadKey, keys);
+        }
+      };
+
+      switch (action) {
+        case "archive": {
+          const allArchived = targetThreads.every((item) =>
+            isThreadArchived(item.messages),
+          );
+          advanceIfOpen();
+          void (allArchived
+            ? moveToInbox(keys)
+            : optimisticArchive(keys, archive));
+          return;
+        }
+        case "delete":
+          advanceIfOpen();
+          void trash(keys);
+          return;
+        case "mark_read_unread": {
+          const anyUnread = targetThreads.some((item) =>
+            isThreadUnread(item.messages),
+          );
+          if (!anyUnread && openThreadKey && keys.includes(openThreadKey)) {
+            readAttemptedForOpenThread.current = openThreadKey;
+          }
+          void setReadState(keys, anyUnread, true);
+          return;
+        }
+        case "star": {
+          const allTargetStarred = targetThreads.every((item) =>
+            isThreadStarred(item.messages),
+          );
+          void setStarredState(keys, !allTargetStarred);
+          return;
+        }
+        case "spam":
+          advanceIfOpen();
+          void markSpam(keys);
+          return;
+        case "snooze":
+          setSnoozePickerThreadKeys(keys);
+          return;
+        case "move": {
+          const targets = targetThreads.map((item) =>
+            getListThreadSelection(item, emailAccountId),
+          );
+          const firstAccountId = targets[0]?.emailAccountId;
+          const targetAccount =
+            firstAccountId === emailAccountId
+              ? emailAccount
+              : accountsData?.emailAccounts.find(
+                  (account) => account.id === firstAccountId,
+                );
+          const supportsMove =
+            targets.length > 0 &&
+            (isGoogleProvider(targetAccount?.account.provider) ||
+              isMicrosoftProvider(targetAccount?.account.provider)) &&
+            targets.every((item) => item.emailAccountId === firstAccountId);
+          if (supportsMove) {
+            setLabelPicker({ mode: "move", threadKeys: keys, targets });
+          } else {
+            toast.error(t`Move is not available for this conversation`);
+          }
+          return;
+        }
+      }
+    },
+  );
   const snoozeTargets = useCallback(
     (until: Date) => runOn((ids) => snooze(ids, until), true, true),
     [runOn, snooze],
@@ -2255,6 +2346,21 @@ export function MailShell() {
         <>
           {labelPickerDialog}
           {splitPickerDialog}
+          <SnoozePickerDialog
+            open={Boolean(snoozePickerThreadKeys)}
+            onClose={() => setSnoozePickerThreadKeys(null)}
+            onSnooze={(until) => {
+              if (!snoozePickerThreadKeys?.length) return;
+              if (
+                openThreadKey &&
+                snoozePickerThreadKeys.includes(openThreadKey)
+              ) {
+                removedOpenThreadKeyRef.current = openThreadKey;
+                advanceReaderPast(openThreadKey, snoozePickerThreadKeys);
+              }
+              void snooze(snoozePickerThreadKeys, until);
+            }}
+          />
           {isSetupOpen && (
             <MailSetupPanel
               key={editAllOnly ? "all" : "setup"}
@@ -2487,6 +2593,8 @@ export function MailShell() {
                           onToggleSelect={selection.toggle}
                           onSelectRangeTo={selection.selectRangeTo}
                           onToggleStar={toggleStarAt}
+                          swipeSettings={swipeSettings}
+                          onSwipeAction={handleSwipeAction}
                           showLoadMore={hasMore}
                           isLoadingMore={isLoadingMore}
                           onLoadMore={loadMore}

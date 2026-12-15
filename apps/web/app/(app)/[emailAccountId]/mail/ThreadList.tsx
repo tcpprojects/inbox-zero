@@ -17,6 +17,16 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { MailboxThreadList } from "@inboxzero/mail-ui/MailboxSurface";
 import { ThreadRow } from "@/app/(app)/[emailAccountId]/mail/ThreadRow";
+import { SwipeableThreadRow } from "@/app/(app)/[emailAccountId]/mail/SwipeableThreadRow";
+import {
+  isThreadArchived,
+  isThreadUnread,
+} from "@/app/(app)/[emailAccountId]/mail/read-state";
+import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
+import type {
+  MailSwipeAction,
+  MailSwipeSettings,
+} from "@/utils/mail-swipe/swipe-actions";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import {
   getReplyDraftThreadKeys,
@@ -63,6 +73,8 @@ export type ThreadListProps = {
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
   onToggleStar?: (index: number) => void;
+  swipeSettings?: MailSwipeSettings;
+  onSwipeAction?: (index: number, action: MailSwipeAction) => void;
   showLoadMore: boolean;
   isLoadingMore: boolean;
   onLoadMore: () => void;
@@ -92,6 +104,8 @@ export const ThreadList = memo(function ThreadList({
   onToggleSelect,
   onSelectRangeTo,
   onToggleStar,
+  swipeSettings,
+  onSwipeAction,
   showLoadMore,
   isLoadingMore,
   onLoadMore,
@@ -192,35 +206,91 @@ export const ThreadList = memo(function ThreadList({
       renderItem={(row) => {
         const bundleRow = rowBundles.get(row.rowKey);
         if (bundleRow?.kind === "collapsed") {
+          const bundleContent = (
+            <InboxBundleRow
+              bundle={bundleRow.bundle}
+              compact={isMobile}
+              expandedPreview={expandedPreview}
+              hasAnySelection={row.hasAnySelection}
+              index={row.index}
+              isFirstInGroup={row.isFirstInGroup}
+              isFocused={row.isFocused}
+              isLastInGroup={row.isLastInGroup}
+              isSelected={row.isSelected}
+              layout={layout}
+              onOpen={row.onOpen}
+              onSelectRangeTo={row.onSelectRangeTo}
+              onToggleSelect={row.onToggleSelect}
+              rowRef={row.rowRef}
+              selectionEnabled={row.selectionEnabled}
+              userEmail={userEmail}
+              userLabels={userLabels}
+              labelsByAccount={labelsByAccount}
+            />
+          );
           return (
             <div
               data-mail-thread-key={row.rowKey}
               key={row.rowKey}
               onPointerEnter={() => onHoverThread?.(row.item)}
             >
-              <InboxBundleRow
-                bundle={bundleRow.bundle}
-                compact={isMobile}
-                expandedPreview={expandedPreview}
-                hasAnySelection={row.hasAnySelection}
-                index={row.index}
-                isFirstInGroup={row.isFirstInGroup}
-                isFocused={row.isFocused}
-                isLastInGroup={row.isLastInGroup}
-                isSelected={row.isSelected}
-                layout={layout}
-                onOpen={row.onOpen}
-                onSelectRangeTo={row.onSelectRangeTo}
-                onToggleSelect={row.onToggleSelect}
-                rowRef={row.rowRef}
-                selectionEnabled={row.selectionEnabled}
-                userEmail={userEmail}
-                userLabels={userLabels}
-                labelsByAccount={labelsByAccount}
-              />
+              {swipeSettings && onSwipeAction ? (
+                <SwipeableThreadRow
+                  disabled={row.hasAnySelection}
+                  isArchived={bundleRow.bundle.threads.every((thread) =>
+                    isThreadArchived(thread.messages),
+                  )}
+                  isStarred={bundleRow.bundle.threads.every((thread) =>
+                    isThreadStarred(thread.messages),
+                  )}
+                  isUnread={bundleRow.bundle.threads.some((thread) =>
+                    isThreadUnread(thread.messages),
+                  )}
+                  onSwipeAction={(action) => onSwipeAction(row.index, action)}
+                  settings={swipeSettings}
+                >
+                  {bundleContent}
+                </SwipeableThreadRow>
+              ) : (
+                bundleContent
+              )}
             </div>
           );
         }
+        const threadRowContent = (
+          <ThreadRow
+            compact={isMobile}
+            expandedPreview={expandedPreview}
+            hasAnySelection={row.hasAnySelection}
+            index={row.index}
+            isFirstInGroup={row.isFirstInGroup}
+            isFocused={row.isFocused}
+            isLastInGroup={row.isLastInGroup}
+            isSelected={row.isSelected}
+            layout={layout}
+            onOpen={row.onOpen}
+            onSelectRangeTo={row.onSelectRangeTo}
+            onToggleSelect={row.onToggleSelect}
+            onToggleStar={onToggleStar}
+            rowRef={row.rowRef}
+            selectionEnabled={row.selectionEnabled}
+            sentMessageOpen={
+              showSentOpenStatus
+                ? sentMessageOpens?.opens[row.item.messages.at(-1)?.id ?? ""]
+                : undefined
+            }
+            hasLocalDraft={draftThreads.has(
+              `${"account" in row.item ? row.item.account.id : emailAccountId}:${row.item.id}`,
+            )}
+            thread={row.item}
+            userEmail={userEmail}
+            userLabels={
+              "account" in row.item
+                ? (labelsByAccount?.[row.item.account.id] ?? NO_LABELS)
+                : userLabels
+            }
+          />
+        );
         return (
           <div
             className={cn(
@@ -241,38 +311,20 @@ export const ThreadList = memo(function ThreadList({
                 }}
               />
             ) : null}
-            <ThreadRow
-              compact={isMobile}
-              expandedPreview={expandedPreview}
-              hasAnySelection={row.hasAnySelection}
-              index={row.index}
-              isFirstInGroup={row.isFirstInGroup}
-              isFocused={row.isFocused}
-              isLastInGroup={row.isLastInGroup}
-              isSelected={row.isSelected}
-              layout={layout}
-              onOpen={row.onOpen}
-              onSelectRangeTo={row.onSelectRangeTo}
-              onToggleSelect={row.onToggleSelect}
-              onToggleStar={onToggleStar}
-              rowRef={row.rowRef}
-              selectionEnabled={row.selectionEnabled}
-              sentMessageOpen={
-                showSentOpenStatus
-                  ? sentMessageOpens?.opens[row.item.messages.at(-1)?.id ?? ""]
-                  : undefined
-              }
-              hasLocalDraft={draftThreads.has(
-                `${"account" in row.item ? row.item.account.id : emailAccountId}:${row.item.id}`,
-              )}
-              thread={row.item}
-              userEmail={userEmail}
-              userLabels={
-                "account" in row.item
-                  ? (labelsByAccount?.[row.item.account.id] ?? NO_LABELS)
-                  : userLabels
-              }
-            />
+            {swipeSettings && onSwipeAction ? (
+              <SwipeableThreadRow
+                disabled={row.hasAnySelection}
+                isArchived={isThreadArchived(row.item.messages)}
+                isStarred={isThreadStarred(row.item.messages)}
+                isUnread={isThreadUnread(row.item.messages)}
+                onSwipeAction={(action) => onSwipeAction(row.index, action)}
+                settings={swipeSettings}
+              >
+                {threadRowContent}
+              </SwipeableThreadRow>
+            ) : (
+              threadRowContent
+            )}
           </div>
         );
       }}
