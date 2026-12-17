@@ -28,6 +28,21 @@ const FLICK_MIN_DISTANCE_PX = 56;
 const FLICK_MIN_VELOCITY_PX_MS = 0.55;
 const DISMISS_DURATION_MS = 190;
 const SETTLE_DURATION_MS = 220;
+const SWIPE_HAPTIC_MS = 15;
+
+function triggerSwipeHaptic(): boolean {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.vibrate !== "function"
+  ) {
+    return false;
+  }
+  try {
+    return Boolean(navigator.vibrate(SWIPE_HAPTIC_MS));
+  } catch {
+    return false;
+  }
+}
 
 type SwipePhase = "idle" | "dragging" | "settling" | "dismissing";
 
@@ -76,6 +91,7 @@ export function SwipeableThreadRow({
     rowWidth: number;
     threshold: number;
     crossed: boolean;
+    vibrated: boolean;
   }>({
     active: false,
     axis: "pending",
@@ -86,6 +102,7 @@ export function SwipeableThreadRow({
     rowWidth: 360,
     threshold: 96,
     crossed: false,
+    vibrated: false,
   });
 
   const bothDisabled =
@@ -175,6 +192,7 @@ export function SwipeableThreadRow({
         rowWidth: width,
         threshold,
         crossed: false,
+        vibrated: false,
       };
     };
 
@@ -232,8 +250,10 @@ export function SwipeableThreadRow({
       if (nowCrossed !== drag.crossed) {
         drag.crossed = nowCrossed;
         setCrossedThreshold(nowCrossed);
-        if (nowCrossed && typeof navigator !== "undefined") {
-          navigator.vibrate?.(12);
+        if (nowCrossed) {
+          drag.vibrated = triggerSwipeHaptic();
+        } else {
+          drag.vibrated = false;
         }
       }
     };
@@ -266,6 +286,13 @@ export function SwipeableThreadRow({
       if (!triggered || action === "none") {
         resetToIdle();
         return;
+      }
+
+      // Covers fast flicks (triggered before crossing the distance threshold)
+      // and the first swipe after reload when Chrome blocks vibrate during
+      // touchmove prior to sticky user activation.
+      if (!drag.vibrated) {
+        drag.vibrated = triggerSwipeHaptic();
       }
 
       const meta = MAIL_SWIPE_ACTION_META[action];
