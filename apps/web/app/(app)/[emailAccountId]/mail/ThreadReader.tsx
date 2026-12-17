@@ -327,6 +327,7 @@ export function ThreadReader({
             localAvailability?.hasMore ? undefined : onBackToInbox
           }
           showReplyButton
+          userLabels={userLabels}
         />
       ) : (
         renderToolbar()

@@ -15,6 +15,9 @@ import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react";
 import { Tooltip } from "@/components/Tooltip";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { EmailMessage } from "@/components/email-list/EmailMessage";
+import { OtpCodeCard } from "@/components/email-list/OtpCodeCard";
+import type { EmailLabels } from "@/providers/email-label-types";
+import { getThreadReaderOtpCode } from "@/utils/mail-otp/extract-email-code";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useReplyDrafts } from "@/hooks/useReplyDrafts";
 import { ThreadDeliveryStatus } from "@/components/email-list/ThreadDeliveryStatus";
@@ -60,6 +63,7 @@ export function EmailThread({
   renderToolbar,
   renderMessageMenu,
   enableMessageNavigation = false,
+  userLabels,
 }: {
   messages: ThreadMessage[];
   missingBodyIds?: Set<string>;
@@ -91,6 +95,7 @@ export function EmailThread({
     canExpand: boolean;
     onToggleAll: () => void;
   }) => ReactNode;
+  userLabels?: EmailLabels;
 }) {
   const { emailAccountId, userEmail } = useAccount();
   const threadId = messages[0]?.threadId ?? "";
@@ -427,6 +432,11 @@ export function EmailThread({
     },
   );
 
+  const otpCode = useMemo(
+    () => getThreadReaderOtpCode(messages, userLabels),
+    [messages, userLabels],
+  );
+
   return (
     <OpenedConversationAttachments
       allowUncached
@@ -475,6 +485,8 @@ export function EmailThread({
             </Tooltip>
           </div>
         )}
+
+        {otpCode && <OtpCodeCard code={otpCode} />}
 
         <ul className="relative flex flex-col gap-[2px] pt-1">
           {enableMessageNavigation && (

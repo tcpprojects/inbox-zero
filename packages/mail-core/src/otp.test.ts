@@ -10,6 +10,13 @@ describe("isOtpSubject", () => {
     "Your 2FA code is 123456",
     "482901 is your OTP",
     "Your code to log in",
+    "193199 is your UNiDAYS passcode",
+    "Your UNiDAYS passcode",
+    "123456 is your Instagram code",
+    "Your ChatGPT code is 482913",
+    "Your 6-digit code",
+    "Your verification PIN",
+    "Your single-use passcode",
   ])("recognizes an OTP subject: %s", (subject) => {
     expect(isOtpSubject(subject)).toBe(true);
   });
@@ -20,7 +27,11 @@ describe("isOtpSubject", () => {
     "Suspicious login attempt",
     "Security alert for your account",
     "Reset your password",
+    "Reset your passcode",
+    "Your passcode was changed",
     "Your order confirmation",
+    "Your discount code is 123456",
+    "123456 is your promo code",
   ])("does not confuse a related account alert with an OTP: %s", (subject) => {
     expect(isOtpSubject(subject)).toBe(false);
   });
@@ -34,6 +45,7 @@ describe("extractOtpCode", () => {
     ["G-482193 is your verification code", "482193"],
     ["Your code: 123-456", "123456"],
     ["Your code is 123 456", "123456"],
+    ["One-time passcode 1 9 3 1 9 9", "193199"],
     ["Sign-in code 7429", "7429"],
     ["Your login code is K7Q2XM", "K7Q2XM"],
     ["Your verification code:482913", "482913"],
