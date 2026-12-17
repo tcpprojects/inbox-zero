@@ -6,8 +6,11 @@ import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useRef } from "react";
 import groupBy from "lodash/groupBy";
 import { toast } from "sonner";
+import { useSWRConfig } from "swr";
 import { releaseLatestToastUndo, toastUndo } from "@/components/Toast";
 import { getShortcutHint } from "@/lib/shortcuts/registry";
+import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
+import { getAccountScopedKey } from "@/utils/swr";
 import { randomUuid } from "@/utils/uuid";
 import {
   getListThreadEmailAccountId,
@@ -34,6 +37,8 @@ type UndoableAction = {
   queueFailed: (i18n: I18n, failedCount: number, total: number) => string;
   /** Undo brings the threads back into view, so the reader can return to them. */
   removesFromView: boolean;
+  /** Optional server cleanup run after undo restores targets. */
+  afterUndo?: (targets: ThreadActionTarget[]) => Promise<void> | void;
 };
 
 type ThreadSnapshot = {
@@ -55,6 +60,7 @@ type UndoableBatch = {
   steps: UndoStep[];
   targets: ThreadActionTarget[];
   undone: boolean;
+  afterUndo?: (targets: ThreadActionTarget[]) => Promise<void> | void;
 };
 
 export function useThreadActions({
@@ -74,6 +80,7 @@ export function useThreadActions({
   const listTargetsByKey = useRef(new Map<string, ThreadActionTarget>());
   const activeReaderTarget = useRef<ThreadActionTarget | undefined>(undefined);
   const client = useOptionalMailClient();
+  const { mutate } = useSWRConfig();
   const { i18n } = useLingui();
   useEffect(() => {
     if (retainedEmailAccountId.current !== emailAccountId) {
@@ -219,6 +226,7 @@ export function useThreadActions({
       const failedCount = total - restored.length;
 
       if (restored.length) {
+        await batch.afterUndo?.(restored);
         toast.success(
           t(i18n)`${plural(restored.length, {
             one: "Restored",
@@ -316,6 +324,7 @@ export function useThreadActions({
           })),
           targets: queued,
           undone: false,
+          afterUndo: action.afterUndo,
         };
         lastAction.current = batch;
         toastUndo({
@@ -422,41 +431,41 @@ export function useThreadActions({
 
   const snooze = useCallback(
     async (threadKeys: string[], snoozedUntil: Date) => {
-      const targets = resolveTargets(threadKeys);
-      const { snapshots, rejectionCodes } = await enqueueTargets(targets, {
-        kind: "snooze",
-        untilMs: snoozedUntil.getTime(),
-      });
-      const total = threadKeys.length;
-      const failedCount = total - snapshots.length;
-      if (snapshots.length) {
-        const snoozedUntilLabel = formatDayAtTime(snoozedUntil, i18n);
-        toast.success(
-          t(i18n)`${plural(snapshots.length, {
-            one: `Snoozed until ${snoozedUntilLabel}`,
-            other: "Snoozed # conversations",
-          })}`,
+      const result = await runUndoable(
+        snoozeAction(snoozedUntil, async (restored) => {
+          const byAccount = groupBy(
+            restored,
+            (target) => target.emailAccountId,
+          );
+          await Promise.allSettled(
+            Object.entries(byAccount).map(async ([accountId, items]) => {
+              await fetch("/api/user/snoozed-mailbox", {
+                method: "DELETE",
+                headers: {
+                  "Content-Type": "application/json",
+                  [EMAIL_ACCOUNT_HEADER]: accountId,
+                },
+                body: JSON.stringify({
+                  threadIds: items.map((item) => item.threadId),
+                  unarchive: false,
+                }),
+              });
+              await mutate(
+                getAccountScopedKey("/api/user/snoozed-mailbox", accountId),
+              );
+            }),
+          );
+        }),
+        threadKeys,
+      );
+      if (result.length) {
+        void mutate(
+          getAccountScopedKey("/api/user/snoozed-mailbox", emailAccountId),
         );
       }
-      if (failedCount) {
-        toast.error(
-          enqueueFailureCopy(
-            failedCount === threadKeys.length
-              ? t(i18n)`${plural(threadKeys.length, {
-                  one: "Couldn't queue snoozing",
-                  other: "Couldn't queue snoozing conversations",
-                })}`
-              : t(i18n)`${plural(failedCount, {
-                  one: `Couldn't queue # of ${total} for snoozing`,
-                  other: `Couldn't queue # of ${total} for snoozing`,
-                })}`,
-            rejectionCodes,
-          ),
-        );
-      }
-      return snapshots.map((snapshot) => snapshot.key);
+      return result;
     },
-    [enqueueTargets, i18n, resolveTargets],
+    [emailAccountId, mutate, runUndoable],
   );
 
   const markSpam = useCallback(
@@ -500,8 +509,37 @@ export function useThreadActions({
       [runUndoable],
     ),
     moveToInbox: useCallback(
-      (threadKeys: string[]) => runUndoable(MOVE_TO_INBOX, threadKeys),
-      [runUndoable],
+      async (threadKeys: string[]) => {
+        const targets = resolveTargets(threadKeys);
+        const result = await runUndoable(MOVE_TO_INBOX, threadKeys);
+        if (result.length) {
+          const movedSet = new Set(result);
+          const byAccount = groupBy(
+            targets.filter((target) => movedSet.has(target.key)),
+            (target) => target.emailAccountId,
+          );
+          await Promise.allSettled(
+            Object.entries(byAccount).map(async ([accountId, items]) => {
+              await fetch("/api/user/snoozed-mailbox", {
+                method: "DELETE",
+                headers: {
+                  "Content-Type": "application/json",
+                  [EMAIL_ACCOUNT_HEADER]: accountId,
+                },
+                body: JSON.stringify({
+                  threadIds: items.map((item) => item.threadId),
+                  unarchive: false,
+                }),
+              });
+              await mutate(
+                getAccountScopedKey("/api/user/snoozed-mailbox", accountId),
+              );
+            }),
+          );
+        }
+        return result;
+      },
+      [mutate, resolveTargets, runUndoable],
     ),
     trash: useCallback(
       (threadKeys: string[]) => runUndoable(TRASH, threadKeys),
@@ -540,6 +578,39 @@ export function useThreadActions({
     snooze,
     undo,
     waitForPendingUndoable,
+  };
+}
+
+function snoozeAction(
+  snoozedUntil: Date,
+  afterUndo?: (targets: ThreadActionTarget[]) => Promise<void> | void,
+): UndoableAction {
+  return {
+    steps: [
+      {
+        change: { kind: "snooze", untilMs: snoozedUntil.getTime() },
+        compensation: { kind: "unarchive" },
+      },
+    ],
+    done: (i18n, count) => {
+      const snoozedUntilLabel = formatDayAtTime(snoozedUntil, i18n);
+      return t(i18n)`${plural(count, {
+        one: `Snoozed until ${snoozedUntilLabel}`,
+        other: "Snoozed # conversations",
+      })}`;
+    },
+    queueFailed: (i18n, failedCount, total) =>
+      failedCount === total
+        ? t(i18n)`${plural(total, {
+            one: "Couldn't queue snoozing",
+            other: "Couldn't queue snoozing conversations",
+          })}`
+        : t(i18n)`${plural(failedCount, {
+            one: `Couldn't queue # of ${total} for snoozing`,
+            other: `Couldn't queue # of ${total} for snoozing`,
+          })}`,
+    removesFromView: true,
+    afterUndo,
   };
 }
 

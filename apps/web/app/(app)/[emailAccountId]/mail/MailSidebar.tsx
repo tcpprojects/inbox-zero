@@ -11,6 +11,7 @@ import {
   BellIcon,
   ChevronRightIcon,
   Clock3Icon,
+  ClockIcon,
   FileIcon,
   FolderIcon,
   InboxIcon,
@@ -117,6 +118,7 @@ type SystemItem = {
 };
 
 export const MAIL_SCHEDULED_TYPE = "scheduled";
+export const MAIL_SNOOZED_TYPE = "snoozed";
 
 /** Everything the inbox isn't. Visited rarely enough to stay behind a toggle. */
 export const MAILBOX_ITEMS: SystemItem[] = [
@@ -147,6 +149,13 @@ export const MAILBOX_ITEMS: SystemItem[] = [
     type: "starred",
     countId: null,
     Icon: StarIcon,
+  },
+  {
+    name: "Snoozed",
+    label: msg`Snoozed`,
+    type: MAIL_SNOOZED_TYPE,
+    countId: null,
+    Icon: ClockIcon,
   },
   {
     name: "Scheduled",

@@ -35,6 +35,7 @@ import { createScopedLogger } from "@/utils/logger";
 import {
   activatePreparedSnoozedThread,
   cancelSnoozedThreadByClientMutationId,
+  cancelSnoozedThreads,
   claimSnoozePreparation,
   getPendingSnoozeRollbackMessageIds,
   getSnoozedThreadByClientMutationId,
@@ -303,6 +304,7 @@ async function observeAppliedMetadata(
 ): Promise<ExecutionResult> {
   const targets: TargetOutcome[] = [];
   const observations: ProviderChange[] = [];
+  const observedThreadIds = new Set<string>();
   for (const batch of chunk(
     operation.intent.targets,
     METADATA_OBSERVATION_BATCH_SIZE,
@@ -317,6 +319,7 @@ async function observeAppliedMetadata(
     for (const target of batch) {
       const message = messagesById.get(target.messageId);
       if (message) {
+        if (message.threadId) observedThreadIds.add(message.threadId);
         const patch = parsedMessagePatch(accountId, provider.name, message);
         if (patch) observations.push(patch);
         if (!metadataChangeSatisfied(message, operation.intent.change)) {
@@ -329,6 +332,22 @@ async function observeAppliedMetadata(
         }
       }
       targets.push({ key: target, outcome: "applied", code: null });
+    }
+  }
+  if (
+    operation.intent.change.kind === "unarchive" &&
+    observedThreadIds.size > 0
+  ) {
+    try {
+      await cancelSnoozedThreads({
+        emailAccountId: accountId,
+        threadIds: [...observedThreadIds],
+      });
+    } catch (error) {
+      logger.warn("Failed to cancel snoozed threads after unarchive", {
+        error,
+        emailAccountId: accountId,
+      });
     }
   }
   return metadataResult(accountId, operation, targets, observations);

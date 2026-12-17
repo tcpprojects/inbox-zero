@@ -25,12 +25,17 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { I18n } from "@lingui/core";
 import { ChevronLeftIcon } from "lucide-react";
 import { toast } from "sonner";
+import { useSWRConfig } from "swr";
+import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
+import { formatDayAtTime } from "@/utils/date";
+import { getAccountScopedKey } from "@/utils/swr";
 import { ListToolbar } from "@/app/(app)/[emailAccountId]/mail/ListToolbar";
 import { getMailSearchFolders } from "@/app/(app)/[emailAccountId]/mail/outlook-folder-list";
 import {
   getMailCategories,
   getMailNavPath,
   MAIL_SCHEDULED_TYPE,
+  MAIL_SNOOZED_TYPE,
   MAILBOX_ITEMS,
 } from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
 import { MailShellSidebar } from "@/app/(app)/[emailAccountId]/mail/MailShellSidebar";
@@ -42,6 +47,7 @@ import { MobileComposeFab } from "@/app/(app)/[emailAccountId]/mail/MobileCompos
 import { MailReaderPane } from "@/app/(app)/[emailAccountId]/mail/MailReaderPane";
 import { MailPreviewOverlay } from "@/app/(app)/[emailAccountId]/mail/MailPreviewOverlay";
 import { ScheduledEmailList } from "@/app/(app)/[emailAccountId]/mail/ScheduledEmailList";
+import { SnoozedEmailList } from "@/app/(app)/[emailAccountId]/mail/SnoozedEmailList";
 import type { MailboxItem } from "@/app/(app)/[emailAccountId]/mail/MailboxItemContextMenu";
 import { ListSenderCommands } from "@/app/(app)/[emailAccountId]/mail/ListSenderCommands";
 import { extractEmailAddress, isSameEmailAddress } from "@/utils/email";
@@ -189,6 +195,7 @@ const NO_LABELS = {};
  */
 export function MailShell() {
   const { i18n, t } = useLingui();
+  const { mutate: mutateSwr } = useSWRConfig();
   const { emailAccount, emailAccountId, userEmail, provider } = useAccount();
   const { data: accountsData } = useAccounts();
   const isGoogle = isGoogleProvider(provider);
@@ -402,6 +409,8 @@ export function MailShell() {
   // list to fetch.
   const isScheduledView =
     !isAllAccounts && !searchQuery && scopeType === MAIL_SCHEDULED_TYPE;
+  const isSnoozedView =
+    !isAllAccounts && !searchQuery && scopeType === MAIL_SNOOZED_TYPE;
   const [settledSearch, setSettledSearch] = useState(searchQuery);
   useEffect(() => {
     const timeout = setTimeout(() => setSettledSearch(searchQuery), 250);
@@ -515,7 +524,7 @@ export function MailShell() {
   const accountThreadState = useMailThreads({
     emailAccountId,
     query,
-    enabled: !isAllAccounts && searchSettled && !isScheduledView,
+    enabled: !isAllAccounts && searchSettled && !isScheduledView && !isSnoozedView,
   });
   const combinedThreadState = useCombinedMailThreads({
     accounts: combinedAccounts,
@@ -2355,6 +2364,36 @@ export function MailShell() {
             onClose={() => setSnoozePickerThreadKeys(null)}
             onSnooze={(until) => {
               if (!snoozePickerThreadKeys?.length) return;
+              if (isSnoozedView && openThreadId) {
+                void (async () => {
+                  try {
+                    const response = await fetch("/api/user/snoozed-mailbox", {
+                      method: "PATCH",
+                      headers: {
+                        "Content-Type": "application/json",
+                        [EMAIL_ACCOUNT_HEADER]: emailAccountId,
+                      },
+                      body: JSON.stringify({
+                        threadId: openThreadId,
+                        scheduledFor: until.toISOString(),
+                      }),
+                    });
+                    if (!response.ok) throw new Error("Reschedule failed");
+                    toast.success(
+                      t`Snoozed until ${formatDayAtTime(until, i18n)}`,
+                    );
+                    void mutateSwr(
+                      getAccountScopedKey(
+                        "/api/user/snoozed-mailbox",
+                        emailAccountId,
+                      ),
+                    );
+                  } catch {
+                    toast.error(t`Couldn't update snooze time`);
+                  }
+                })();
+                return;
+              }
               if (
                 openThreadKey &&
                 snoozePickerThreadKeys.includes(openThreadKey)
@@ -2528,6 +2567,12 @@ export function MailShell() {
                 >
                   {isScheduledView ? (
                     <ScheduledEmailList />
+                  ) : isSnoozedView ? (
+                    <SnoozedEmailList
+                      onOpenThread={(threadId) =>
+                        setOpenThread({ emailAccountId, threadId })
+                      }
+                    />
                   ) : (
                     <>
                       {searchQuery && error && threads.length > 0 ? (
