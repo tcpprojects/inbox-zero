@@ -1451,6 +1451,10 @@ export function MailShell() {
         targets: currentLabelTargets,
       });
   });
+  const openSnoozePicker = useStableCallback(() => {
+    const keys = actionTargets.map((target) => target.key);
+    if (keys.length) setSnoozePickerThreadKeys(keys);
+  });
   const openMovePicker = useStableCallback(() => {
     if (canLabel)
       setLabelPicker({
@@ -2651,6 +2655,7 @@ export function MailShell() {
                 onDelete={trashTargets}
                 onLabel={canLabel ? openLabelPicker : undefined}
                 onMove={canLabel ? openMovePicker : undefined}
+                onSnooze={openSnoozePicker}
                 onTranslate={translateOpenThread}
                 onComment={openTeamComments}
                 onPrint={printOpenThread}

@@ -6,6 +6,7 @@ import {
   ArchiveIcon,
   ArrowBigUpIcon,
   ArchiveRestoreIcon,
+  ClockIcon,
   ExternalLinkIcon,
   FolderInputIcon,
   LanguagesIcon,
@@ -55,6 +56,7 @@ export type ThreadActionsMenuProps = {
   onDelete: () => void;
   onLabel?: () => void;
   onMove?: () => void;
+  onSnooze?: () => void;
   onTranslate?: () => void;
   onComment?: () => void;
   onPrint?: () => void;
@@ -75,6 +77,7 @@ export function ThreadActionsMenu({
   onDelete,
   onLabel,
   onMove,
+  onSnooze,
   onTranslate,
   onComment,
   onPrint,
@@ -140,6 +143,14 @@ export function ThreadActionsMenu({
               <FolderInputIcon className="mr-2 size-4" />
               <Trans>Move</Trans>
               <MenuShortcut id="move" />
+            </DropdownMenuItem>
+          )}
+
+          {onSnooze && (
+            <DropdownMenuItem onSelect={onSnooze}>
+              <ClockIcon className="mr-2 size-4" />
+              <Trans>Snooze</Trans>
+              <MenuShortcut id="snooze" />
             </DropdownMenuItem>
           )}
 
